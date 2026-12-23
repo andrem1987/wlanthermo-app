@@ -1,1 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#23272a"/><circle cx="256" cy="256" r="104" fill="#8a3a3a"/><circle cx="256" cy="256" r="56" fill="#b4504a"/><g fill="none" stroke-width="30" stroke-linecap="round"><path d="M154 376A158 158 0 1 1 358 376" stroke="#475057"/><path d="M154 376A158 158 0 1 1 335 119" stroke="#ffb02e"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#363e43"/><stop offset="1" stop-color="#191c1e"/></linearGradient>
+    <linearGradient id="ring" gradientUnits="userSpaceOnUse" x1="110" y1="380" x2="400" y2="130"><stop offset="0" stop-color="#ff5a36"/><stop offset=".55" stop-color="#ff9a2e"/><stop offset="1" stop-color="#ffc94d"/></linearGradient>
+    <radialGradient id="core" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#f0645c"/><stop offset=".62" stop-color="#c23b41"/><stop offset="1" stop-color="#8e2a33"/></radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- Alle Kreise teilen sich den Mittelpunkt 256/256. Der Ring ist 280° offen nach unten wie in der App. -->
+  <circle cx="256" cy="256" r="86" fill="url(#core)"/>
+  <g fill="none" stroke-width="38" stroke-linecap="round">
+    <circle cx="256" cy="256" r="156" stroke="#4a545a" pathLength="360" stroke-dasharray="280 80" transform="rotate(130 256 256)"/>
+    <circle cx="256" cy="256" r="156" stroke="url(#ring)" pathLength="360" stroke-dasharray="205 155" transform="rotate(130 256 256)"/>
+  </g>
+</svg>
