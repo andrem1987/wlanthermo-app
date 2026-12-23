@@ -47,6 +47,7 @@ function suite(name, { sim: simOpts, env, via, skip }) {
 }
 
 suite('HTTP-API', { via: 'http', sim: { port: 18081, password: 'pw' }, env: { WLANTHERMO_URL: '127.0.0.1:18081', WLANTHERMO_PASSWORD: 'pw', WLANTHERMO_POLL_SECONDS: '2' } });
+suite('Zweite Adresse, z. B. Reiserouter im VPN', { via: 'http', sim: { port: 18091 }, env: { WLANTHERMO_URL: '127.0.0.1:9, 127.0.0.1:18091', WLANTHERMO_POLL_SECONDS: '2' } });
 suite('MQTT', { via: 'mqtt', skip: !MQTT, sim: { port: 18082, host: 'SIM-A', mqttUrl: MQTT }, env: { MQTT_URL: MQTT, MQTT_DEVICE: 'SIM-A' } });
 suite('Beides: MQTT springt ein, wenn HTTP die Anmeldung ablehnt', {
   via: 'mqtt', skip: !MQTT, sim: { port: 18083, host: 'SIM-B', password: 'pw', mqttUrl: MQTT },
@@ -75,8 +76,11 @@ describe('Eigene Cloud', () => {
   });
   test('trägt sich im WLANThermo ein, https wird abgelehnt', async () => {
     const url = `${base}/cloud/${token()}`;
-    assert.equal((await call(ctx.app, 'POST', '/api/cloud/install', { url: url.replace('http:', 'https:') })).statusCode, 400);
-    assert.equal((await call(ctx.app, 'POST', '/api/cloud/install', { url })).json().confirmed, true);
+    for (const bad of ['', base.replace('http:', 'https:'), 'x/pfad', 'a b']) assert.equal((await call(ctx.app, 'POST', '/api/cloud/connect', { base: bad })).statusCode, 400, bad);
+    assert.equal((await call(ctx.app, 'PUT', '/api/cloud', { publicUrl: 'grill.example.de' })).json().publicUrl, 'http://grill.example.de:8090');
+    await call(ctx.app, 'PUT', '/api/cloud', { publicUrl: '' });
+    assert.equal((await call(ctx.app, 'POST', '/api/cloud/connect', { base })).json().confirmed, true);
+    assert.equal(sim.iot.CLon, false, 'offizielle Cloud aus');
     assert.equal(sim.iot.CCLurl, url);
   });
   test('ohne Heimnetz kommen Werte weiter an, Steuern ist gesperrt', async () => {

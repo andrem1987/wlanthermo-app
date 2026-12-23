@@ -58,7 +58,7 @@ export function parseSettings(raw) {
     update: sys.getupdate && sys.getupdate !== 'false' ? String(sys.getupdate) : '',
     mqttInterval: n(raw?.iot?.PMQint),
     // undefined bei älterer Firmware ohne „Benutzerdefinierter Cloud Service“
-    cloud: raw?.iot?.CCLurl === undefined ? null : { on: Boolean(raw.iot.CCLon), url: String(raw.iot.CCLurl) },
+    cloud: raw?.iot?.CCLurl === undefined ? null : { on: Boolean(raw.iot.CCLon), url: String(raw.iot.CCLurl), official: Boolean(raw.iot.CLon) },
     sensors: (raw?.sensors ?? []).map((x) => ({ type: Number(x.type), name: String(x.name), fixed: Boolean(x.fixed) })),
     pids: (raw?.pid ?? []).map((x) => ({ id: Number(x.id), name: String(x.name), aktor: Number(x.aktor) })),
     aktors: (raw?.aktor ?? []).map(String),

@@ -14,7 +14,8 @@ export function loadConfig(e = env) {
     dataDir: str(e.DATA_DIR, './data') || './data',
     app: { user: str(e.APP_USER, 'grill') || 'grill', password: str(e.APP_PASSWORD) },
     http: {
-      url: httpUrl(e.WLANTHERMO_URL),
+      // Mehrere Adressen durch Komma getrennt, z. B. Heimnetz und Reiserouter im VPN
+      urls: str(e.WLANTHERMO_URL).split(',').map(httpUrl).filter(Boolean),
       user: str(e.WLANTHERMO_USER, 'admin') || 'admin',
       password: str(e.WLANTHERMO_PASSWORD),
       pollMs: Math.max(2, num(e.WLANTHERMO_POLL_SECONDS, 5)) * 1000,

@@ -32,6 +32,7 @@ export async function createApp(cfg) {
     influx.history(Date.now() - 3 * HOUR, Date.now()).then((h) => cooks.seed(h)).catch(() => {});
   }
 
+  const publicUrl = () => store.data.settings.cloud.publicUrl || cfg.cloud.publicUrl;
   const snapshot = () => ({
     now: Date.now(),
     version: assets.version,
@@ -42,7 +43,7 @@ export async function createApp(cfg) {
     controllable: device.controllable,
     protected: Boolean(cfg.app.password),
     links: { http: device.http, mqtt: device.mqtt, influx: influx.status, cloud: device.cloud },
-    cloud: { port: cfg.cloud.displayPort, publicUrl: cfg.cloud.publicUrl },
+    cloud: { port: cfg.cloud.displayPort, publicUrl: publicUrl() },
     host: device.host,
     info: device.info,
     system: device.data?.system ?? null,
@@ -166,22 +167,30 @@ export async function createApp(cfg) {
     return store.data.settings;
   });
 
+  /** Adresse der eigenen Cloud prüfen: nur Name und Port, nur http://. */
+  const cloudBase = (v) => {
+    const text = String(v ?? '').trim();
+    if (/^https:/i.test(text)) throw new InputError('Das WLANThermo kann hier nur http://, kein https://');
+    let u;
+    try { u = new URL(/^http:\/\//i.test(text) ? text : `http://${text}`); } catch { throw new InputError('Adresse nicht erkannt. Beispiel: grill.example.de:8090'); }
+    if (!/^[a-z0-9.-]+$/i.test(u.hostname) || u.pathname !== '/' || u.search || u.username) throw new InputError('Bitte nur Name und Port angeben, z. B. grill.example.de:8090');
+    // Ohne Portangabe ist der Cloud-Port gemeint, nicht Port 80.
+    return `http://${u.hostname}:${/:\d+\/?$/.test(text) ? u.port || 80 : cfg.cloud.displayPort}`;
+  };
   app.put('/api/cloud', async (req) => {
     const c = store.data.settings.cloud;
-    if (typeof req.body?.enabled === 'boolean') c.enabled = req.body.enabled;
-    if (req.body?.renew === true) c.token = newToken();
+    const b = req.body ?? {};
+    if (b.publicUrl !== undefined) c.publicUrl = b.publicUrl ? cloudBase(b.publicUrl) : '';
+    if (typeof b.enabled === 'boolean') c.enabled = b.enabled;
+    if (b.renew === true) c.token = newToken();
     await store.save();
     push();
     return c;
   });
-  app.post('/api/cloud/install', async (req) => {
+  app.post('/api/cloud/connect', async (req) => {
     const c = store.data.settings.cloud;
-    let url;
-    try { url = new URL(req.body?.url); } catch { throw new InputError('Ungültige Adresse'); }
-    // Die Firmware verwirft https:// ohne Fehlermeldung.
-    if (url.protocol !== 'http:') throw new InputError('Das WLANThermo kann hier nur http://, kein https://');
-    if (url.pathname !== `/cloud/${c.token}`) throw new InputError('Die Adresse passt nicht zum aktuellen Token. Seite neu laden');
-    const r = await device.setCloudUrl(url.href, store.data.settings.transport);
+    if (!c.enabled) throw new InputError('Die eigene Cloud ist ausgeschaltet', 409);
+    const r = await device.connectCloud(`${cloudBase(publicUrl() || req.body?.base)}/cloud/${c.token}`, store.data.settings.transport);
     push();
     return r;
   });
@@ -240,7 +249,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error(`Start abgebrochen: ${e.message}`);
     process.exit(1);
   });
-  if (!cfg.http.url && !cfg.mqtt.url) app.log.warn('Weder WLANTHERMO_URL noch MQTT_URL gesetzt: es kommen keine Daten an');
+  if (!cfg.http.urls.length && !cfg.mqtt.url) app.log.warn('Weder WLANTHERMO_URL noch MQTT_URL gesetzt: es kommen keine Daten an');
   await app.listen({ port: cfg.port, host: '0.0.0.0' });
   cloud.listen(cfg.cloud.port, '0.0.0.0');
   for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => app.close().then(() => process.exit(0)));

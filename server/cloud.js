@@ -28,6 +28,9 @@ export function createCloudServer({ settings, onData, log }) {
   const server = http.createServer((req, res) => {
     // Nie mehr als {} antworten: Die Firmware wertet Felder wie "url" oder "update" aus der Antwort aus.
     const send = (code) => res.writeHead(code, { 'content-type': 'application/json', connection: 'close' }).end('{}');
+    if (req.method === 'GET' && req.url === '/') {
+      return res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', connection: 'close' }).end('Die eigene WLANThermo-Cloud ist von hier aus erreichbar.\n');
+    }
     const token = /^\/cloud\/([0-9a-f]{32})\/?$/.exec(req.url)?.[1];
     if (req.method !== 'POST' || !token || !settings().enabled || !same(token, settings().token)) {
       req.resume();

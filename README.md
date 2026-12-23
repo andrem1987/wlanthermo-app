@@ -48,30 +48,39 @@ Min und Max sind die Kanalgrenzen des WLANThermo. Die App meldet sich erst, wenn
 | Weg | Liest | Steuert | Einstellung |
 | --- | --- | --- | --- |
 | HTTP-API | alles | ja | `WLANTHERMO_URL`, bei gesetztem Passwort `WLANTHERMO_PASSWORD` |
-| MQTT | alles | ja | `MQTT_URL`, Zugangsdaten; am WLANThermo unter IoT denselben Broker eintragen |
+| MQTT, nur im Heimnetz oder VPN | alles | ja | `MQTT_URL`, Zugangsdaten; am WLANThermo unter IoT denselben Broker eintragen |
 | Eigene Cloud | nur Temperaturen und Alarmgrenzen | nein | in der App unter „Gerät“ einschalten |
 
 Sind HTTP und MQTT eingerichtet, steuert die App über HTTP und weicht auf MQTT aus. Unter „Gerät“ lässt sich ein Weg fest wählen. Nach jedem Befehl liest die App den Wert zurück und meldet, ob er übernommen wurde.
 
 ## Von unterwegs
 
-### Messwerte über die eigene Cloud
+| | Temperaturen ansehen | Steuern | Verschlüsselt |
+| --- | --- | --- | --- |
+| Eigene Cloud | ja | nein | nein |
+| VPN-Tunnel | ja | ja | ja |
 
-1. Port `8090` im Router auf den Docker-Server weiterleiten (DynDNS-Name oder feste Adresse nötig).
-2. In `.env`: `CLOUD_PUBLIC_URL=http://grill.example.de:8090`, dann `docker compose up -d`.
-3. In der App unter „Gerät“ den Cloud-Empfang einschalten und „Im WLANThermo eintragen“ drücken. Von Hand geht es am WLANThermo unter IoT, „Benutzerdefiniert“: Dienst aktivieren, angezeigte Adresse als Url eintragen, speichern.
+Das WLANThermo selbst kann nicht verschlüsseln: Die Firmware (geprüft: v1.2.4) spricht HTTP und MQTT nur im Klartext, und über den Cloud-Dienst nimmt sie keine Steuerbefehle an. Deshalb steuert die App über das Internet nur durch einen VPN-Tunnel. **Einen MQTT-Broker für das WLANThermo bitte nicht ins Internet stellen**, Passwort und Befehle wären mitlesbar.
 
-Grenzen, die die Firmware vorgibt:
+### Eigene Cloud: Temperaturen aus jedem WLAN
 
-- **Nur `http://`.** Eine `https://`-Adresse verwirft das WLANThermo ohne Fehlermeldung. Das Token in der Adresse ist also unterwegs mitlesbar. Wer es kennt, kann falsche Temperaturen einspeisen, aber weder Daten lesen noch etwas steuern. Ein neues Token gibt es per Knopfdruck.
-- **Kein Pitmaster, kein Akkustand** in den gesendeten Daten.
-- **Keine Steuerung** über diesen Weg.
+1. Port `8090` im Router auf den Docker-Server weiterleiten. Nötig sind eine öffentliche IPv4-Adresse und ein fester Name oder DynDNS. An Anschlüssen ohne eigene IPv4-Adresse (DS-Lite, CGNAT) geht das nicht.
+2. In der App unter „Gerät“ die eigene Cloud einschalten und die Adresse eintragen, z. B. `grill.example.de:8090`. Alternativ `CLOUD_PUBLIC_URL` in `.env`.
+3. „Am WLANThermo einrichten“ drücken, solange das Gerät im Heimnetz ist. Das füllt „Benutzerdefiniert“ aus und schaltet die offizielle Cloud ab.
 
-Port 8090 nimmt nur diese Messwerte an. Die App auf Port 8080 gehört nicht direkt ins Internet, sondern hinter HTTPS (siehe Traefik) mit `APP_PASSWORD`, oder ins VPN.
+Das Token in der Adresse ist unterwegs mitlesbar. Wer es kennt, kann falsche Temperaturen einspeisen, aber weder Daten lesen noch etwas steuern. Port 8090 nimmt nur diese Messwerte an. Die App auf Port 8080 gehört hinter HTTPS (siehe Traefik) mit `APP_PASSWORD` oder ins VPN.
 
-### Steuern über MQTT
+### VPN-Tunnel: vollständig steuern, verschlüsselt
 
-Zum Steuern muss das WLANThermo einen Broker erreichen, der auch aus dem Internet zugänglich ist. Trage dessen öffentliche Adresse am WLANThermo unter IoT ein und verbinde die App mit demselben Broker. Pflicht sind Benutzer und Passwort sowie eine Zugriffsregel, die diesen Benutzer auf `WLanThermo/#` beschränkt. Die Firmware spricht MQTT ohne TLS, Passwort und Befehle sind also ebenfalls mitlesbar. Sicherer ist ein Reiserouter mit VPN nach Hause: dann funktionieren alle Wege wie im Heimnetz.
+Ein kleiner Reiserouter mit WireGuard verbindet sich mit dem fremden WLAN oder dem Handy-Hotspot und baut den Tunnel nach Hause auf. Das WLANThermo hängt am WLAN des Reiserouters und merkt davon nichts.
+
+1. WireGuard zu Hause einrichten (z. B. in der FRITZ!Box als Netzwerkkopplung oder auf dem Server) und den Reiserouter als Gegenstelle eintragen. Beide Netze brauchen verschiedene Adressbereiche, und der Docker-Server muss das Netz des Reiserouters erreichen.
+2. Dem WLANThermo im Reiserouter eine feste Adresse geben, z. B. `192.168.8.50`.
+3. Beide Adressen in `.env` eintragen, die App nimmt die erreichbare:
+
+```
+WLANTHERMO_URL=http://192.168.1.50,http://192.168.8.50
+```
 
 ## Traefik
 

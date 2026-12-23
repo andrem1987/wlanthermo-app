@@ -16,7 +16,8 @@ export class Device extends EventEmitter {
     this.lastData = 0;
     this.host = cfg.mqtt.device;
     this.lock = Promise.resolve();
-    this.http = { enabled: Boolean(cfg.http.url), ok: null, error: '', lastOk: 0 };
+    this.route = 0;
+    this.http = { enabled: cfg.http.urls.length > 0, ok: null, error: '', lastOk: 0 };
     this.cloud = { lastMessage: 0, interval: 30 };
     this.mqtt = { enabled: Boolean(cfg.mqtt.url), connected: false, lastMessage: 0, error: '' };
   }
@@ -75,8 +76,10 @@ export class Device extends EventEmitter {
     else this.#setData(raw, 'cloud');
   }
 
+  get #base() { return this.cfg.http.urls[this.route]; }
+
   async #get(path) {
-    const res = await fetch(this.cfg.http.url + path, { headers: this.#auth(), signal: AbortSignal.timeout(6000) });
+    const res = await fetch(this.#base + path, { headers: this.#auth(), signal: AbortSignal.timeout(6000) });
     if (!res.ok) { await res.arrayBuffer(); throw new Error(`HTTP ${res.status}`); }
     return res.json();
   }
@@ -86,13 +89,23 @@ export class Device extends EventEmitter {
     return password ? { authorization: `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}` } : {};
   }
 
+  /** Erreichbare Adresse suchen: zuerst die zuletzt funktionierende, dann die übrigen. */
   async #readHttp() {
+    for (let i = 1; i < this.cfg.http.urls.length; i++) {
+      if (await this.#tryHttp(false)) return true;
+      this.route = (this.route + 1) % this.cfg.http.urls.length;
+    }
+    return this.#tryHttp(true);
+  }
+
+  async #tryHttp(last) {
     const was = this.http.ok;
     try {
       this.#setData(await this.#get('/data'), 'http');
       Object.assign(this.http, { ok: true, error: '', lastOk: Date.now() });
       if (!this.info || Date.now() - (this.infoAt ?? 0) > 300_000) await this.#readInfoHttp();
     } catch (e) {
+      if (!last) return false;
       const why = e.cause?.code ?? (e.name === 'TimeoutError' ? 'keine Antwort' : e.message);
       Object.assign(this.http, { ok: false, error: `HTTP-API nicht erreichbar (${why})` });
       if (was !== false) this.log.warn(this.http.error);
@@ -201,12 +214,12 @@ export class Device extends EventEmitter {
     });
   }
 
-  /** Trägt die Cloud-Adresse im WLANThermo unter „Benutzerdefiniert“ ein. */
-  setCloudUrl(url, transport) {
+  /** Trägt die eigene Cloud am WLANThermo unter „Benutzerdefiniert“ ein und schaltet die offizielle ab. */
+  connectCloud(url, transport) {
     return this.#exclusive(async () => {
       if (this.info && !this.info.cloud) throw new InputError('Diese Firmware kennt keinen benutzerdefinierten Cloud Service. Bitte das WLANThermo aktualisieren', 409);
-      const via = await this.#send('/setIoT', 'iot', { CCLon: true, CCLurl: url, CCLint: 30 }, transport);
-      return this.#confirm(via, () => this.info?.cloud?.on && this.info.cloud.url === url, true);
+      const via = await this.#send('/setIoT', 'iot', { CLon: false, CCLon: true, CCLurl: url, CCLint: 30 }, transport);
+      return this.#confirm(via, () => this.info?.cloud?.on && this.info.cloud.url === url && !this.info.cloud.official, true);
     });
   }
 
@@ -246,7 +259,7 @@ export class Device extends EventEmitter {
   async #sendHttp(path, body) {
     let res;
     try {
-      res = await fetch(this.cfg.http.url + path, {
+      res = await fetch(this.#base + path, {
         method: 'POST', headers: { ...this.#auth(), 'content-type': 'application/json' },
         body: JSON.stringify(body), signal: AbortSignal.timeout(6000),
       });

@@ -159,7 +159,7 @@ function PitCard({ state, pm, many }) {
 }
 export function Pitmaster({ state }) {
   if (!state.pitmasters.length && state.via === 'cloud') {
-    return html`<div class="empty"><p>Über den Cloud-Weg schickt das WLANThermo nur Temperaturen, keinen Pitmaster.</p><p>Zum Steuern von unterwegs braucht es zusätzlich MQTT. Mehr dazu in der Anleitung unter „Von unterwegs“.</p></div>`;
+    return html`<div class="empty"><p>Über den Cloud-Weg schickt das WLANThermo nur Temperaturen, keinen Pitmaster.</p><p>Steuern geht unterwegs nur über einen VPN-Tunnel, weil das WLANThermo selbst nicht verschlüsseln kann. Mehr dazu in der Anleitung unter „Von unterwegs“.</p></div>`;
   }
   if (!state.pitmasters.length) return html`<p class="empty">Dieses WLANThermo meldet keinen Pitmaster.</p>`;
   return html`<div class="panels">${state.pitmasters.map((p) => html`<${PitCard} key=${p.id} state=${state} pm=${p} many=${state.pitmasters.length > 1} />`)}</div>`;
@@ -244,26 +244,32 @@ function CloudPanel({ state }) {
   const c = state.settings.cloud;
   const { lastMessage, interval } = state.links.cloud;
   const [busy, run] = useBusy();
+  const [addr, setAddr] = useState((state.cloud.publicUrl || '').replace('http://', ''));
   const base = state.cloud.publicUrl || `http://${location.hostname}:${state.cloud.port}`;
   const url = `${base}/cloud/${c.token}`;
-  const installed = state.info?.cloud?.on && state.info.cloud.url === url;
-  const put = (b, msg) => run(async () => { await api('PUT', '/cloud', b); toast(msg); });
+  const dev = state.info?.cloud;
+  const installed = dev?.on && dev.url === url && !dev.official;
+  const put = (b, msg) => run(async () => { const r = await api('PUT', '/cloud', b); toast(msg); return r; });
+  const saveAddr = async () => { const r = await put({ publicUrl: addr }, 'Adresse gespeichert'); if (r) setAddr(r.publicUrl.replace('http://', '')); };
   const copy = async () => {
     try { await navigator.clipboard.writeText(url); toast('Adresse kopiert'); } catch { toast('Bitte die Adresse markieren und von Hand kopieren', 'error'); }
   };
   const fresh = lastMessage && state.now - lastMessage < Math.max(3 * interval * 1000, 90_000);
   return html`<section class="panel"><h2>Eigene Cloud</h2>
-    <label class="check"><input type="checkbox" checked=${c.enabled} disabled=${busy} onChange=${(e) => put({ enabled: e.target.checked }, e.target.checked ? 'Cloud-Empfang eingeschaltet' : 'Cloud-Empfang ausgeschaltet')} />
-      <span>Messwerte aus dem Internet annehmen<small>Das WLANThermo schickt seine Temperaturen dann aus jedem WLAN hierher.</small></span></label>
+    <label class="check"><input type="checkbox" checked=${c.enabled} disabled=${busy} onChange=${(e) => put({ enabled: e.target.checked }, e.target.checked ? 'Eigene Cloud eingeschaltet' : 'Eigene Cloud ausgeschaltet')} />
+      <span>Eigene Cloud verwenden<small>Das WLANThermo schickt seine Temperaturen aus jedem WLAN hierher statt an die offizielle Cloud.</small></span></label>
     ${c.enabled && html`
-      <ul class="links"><${Link} name="Empfang" on=${Boolean(lastMessage)} ok=${fresh} text=${lastMessage ? `Letzte Messwerte ${clock(lastMessage)}` : 'Noch nichts angekommen'} /></ul>
-      <label class="field">Adresse für das WLANThermo<textarea rows="3" readonly onFocus=${(e) => e.target.select()} value=${url}></textarea></label>
-      ${!state.cloud.publicUrl && html`<p class="hint">Diese Adresse gilt nur im Heimnetz. Für unterwegs CLOUD_PUBLIC_URL setzen.</p>`}
-      <div class="actions">
-        <button class="btn" type="button" disabled=${busy || installed || !state.controllable} onClick=${() => run(() => command('/cloud/install', { url }, 'Im WLANThermo eingetragen'))}>${busy ? 'Bitte warten …' : installed ? 'Ist eingetragen' : 'Im WLANThermo eintragen'}</button>
-        <button class="btn btn-second" type="button" onClick=${copy}>Adresse kopieren</button></div>
-      <p class="hint">Von Hand: am WLANThermo unter IoT bei „Benutzerdefiniert“ den Dienst aktivieren, die Adresse als Url eintragen und speichern.</p>
-      <button class="btn btn-second" type="button" disabled=${busy} onClick=${() => confirm('Neues Token erzeugen? Die bisherige Adresse gilt dann nicht mehr und muss im WLANThermo ersetzt werden.') && put({ renew: true }, 'Neues Token erzeugt')}>Neues Token erzeugen</button>`}
+      <ul class="links"><${Link} name="Messwerte" on=${Boolean(lastMessage)} ok=${fresh} text=${lastMessage ? `Zuletzt empfangen ${clock(lastMessage)}` : 'Noch nichts angekommen'} /></ul>
+      <label class="field">Deine Adresse im Internet<input value=${addr} inputmode="url" autocapitalize="none" autocorrect="off" placeholder=${`grill.example.de:${state.cloud.port}`} onInput=${(e) => setAddr(e.target.value)} /></label>
+      ${addr !== (state.cloud.publicUrl || '').replace('http://', '') && html`<button class="btn" type="button" disabled=${busy} onClick=${saveAddr}>Adresse speichern</button>`}
+      <p class="hint">${state.cloud.publicUrl ? `Test: Handy ins Mobilfunknetz, dann ${base} öffnen.` : 'Ohne Adresse funktioniert der Empfang nur im Heimnetz.'} Port ${state.cloud.port} muss im Router auf den Server weitergeleitet sein.</p>
+      <button class="btn" type="button" disabled=${busy || installed || !state.controllable} onClick=${() => run(() => command('/cloud/connect', { base }, 'WLANThermo ist eingerichtet'))}>${busy ? 'Bitte warten …' : installed ? 'WLANThermo ist eingerichtet' : 'Am WLANThermo einrichten'}</button>
+      ${!installed && html`<p class="hint">Trägt die Url unter „Benutzerdefiniert“ ein und schaltet die offizielle Cloud ab. ${state.controllable ? '' : 'Geht nur, wenn die App das WLANThermo gerade erreicht.'}</p>`}
+      <details><summary>Von Hand eintragen</summary>
+        <label class="field">Url für „Benutzerdefiniert“<textarea rows="3" readonly onFocus=${(e) => e.target.select()} value=${url}></textarea></label>
+        <div class="actions"><button class="btn btn-second" type="button" onClick=${copy}>Kopieren</button>
+          <button class="btn btn-second" type="button" disabled=${busy} onClick=${() => confirm('Neues Token erzeugen? Die bisherige Url gilt dann nicht mehr und das WLANThermo muss neu eingerichtet werden.') && put({ renew: true }, 'Neues Token erzeugt')}>Token erneuern</button></div></details>
+      <p class="hint">Dieser Weg überträgt nur Temperaturen. Steuern geht unterwegs über einen VPN-Tunnel, siehe Anleitung.</p>`}
   </section>`;
 }
 function Link({ name, on, ok, text }) {

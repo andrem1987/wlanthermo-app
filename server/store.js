@@ -7,7 +7,7 @@ export class Store {
   constructor(dir) {
     this.dir = dir;
     this.file = join(dir, 'wlanthermo-app.json');
-    this.data = { settings: { transport: 'auto', cloud: { enabled: false, token: newToken() } }, cooks: [] };
+    this.data = { settings: { transport: 'auto', cloud: { enabled: false, token: newToken(), publicUrl: '' } }, cooks: [] };
     this.chain = Promise.resolve();
   }
 
@@ -15,7 +15,7 @@ export class Store {
     await mkdir(this.dir, { recursive: true });
     try {
       const d = JSON.parse(await readFile(this.file, 'utf8'));
-      this.data = { settings: { ...this.data.settings, ...d.settings }, cooks: d.cooks ?? [] };
+      this.data = { settings: { ...this.data.settings, ...d.settings, cloud: { ...this.data.settings.cloud, ...d.settings?.cloud } }, cooks: d.cooks ?? [] };
     } catch (e) {
       if (e.code !== 'ENOENT') throw new Error(`${this.file} ist nicht lesbar: ${e.message}`);
     }

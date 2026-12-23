@@ -52,7 +52,7 @@ export function startSimulator({ port = 8081, host = 'SIM-Thermo', password = ''
     return true;
   }
 
-  const iot = { CCLon: false, CCLurl: '', CCLint: 30 };
+  const iot = { CLon: true, CCLon: false, CCLurl: '', CCLint: 30 };
   function setIot(b) { Object.assign(iot, b); return true; }
   const pushCloud = async () => {
     if (!iot.CCLon || !iot.CCLurl.startsWith('http://')) return null; // Firmware kann kein https
