@@ -1,4 +1,4 @@
-# Glutpilot
+# wlanthermo-app
 
 Mobile Web-App für das WLANThermo (ESP32-Firmware). Zeigt Fühler und Restzeit, steuert Pitmaster und Alarme über **HTTP-API und MQTT**, schreibt alle Werte in **InfluxDB** und nimmt Messwerte über den **benutzerdefinierten Cloud Service** aus jedem WLAN an.
 
@@ -9,11 +9,10 @@ Mobile Web-App für das WLANThermo (ESP32-Firmware). Zeigt Fühler und Restzeit,
 ```bash
 git clone https://github.com/andrem1987/wlanthermo-app.git && cd wlanthermo-app
 cp .env.example .env             # Adressen eintragen
-mkdir -p data influx
-sudo chown 1000:1000 data        # App
-sudo chown 1500:1500 influx      # InfluxDB 3 Core
 docker compose up -d --build
 ```
+
+Die Ordner `data` und `influx` entstehen beim ersten Start mit den passenden Rechten.
 
 Danach `http://<server>:8080` am Handy öffnen und „Zum Startbildschirm hinzufügen“.
 
@@ -75,7 +74,7 @@ Messreihen: `wlanthermo_temperature` (Tag `channel`, Felder `temp`, `name`), `wl
 
 InfluxDB 3 Core begrenzt eine Abfrage auf etwa 72 Stunden. Die App teilt längere Zeiträume deshalb auf.
 
-Garvorgänge, Notizen und Cloud-Token liegen in `data/glutpilot.json`.
+Garvorgänge, Notizen und Cloud-Token liegen in `data/wlanthermo-app.json`.
 
 ## Entwicklung
 

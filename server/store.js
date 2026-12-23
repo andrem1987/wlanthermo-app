@@ -6,7 +6,7 @@ import { newToken } from './cloud.js';
 export class Store {
   constructor(dir) {
     this.dir = dir;
-    this.file = join(dir, 'glutpilot.json');
+    this.file = join(dir, 'wlanthermo-app.json');
     this.data = { settings: { transport: 'auto', cloud: { enabled: false, token: newToken() } }, cooks: [] };
     this.chain = Promise.resolve();
   }
@@ -19,7 +19,12 @@ export class Store {
     } catch (e) {
       if (e.code !== 'ENOENT') throw new Error(`${this.file} ist nicht lesbar: ${e.message}`);
     }
-    await this.save(); // legt fehlende Vorgaben wie das Cloud-Token dauerhaft ab
+    try {
+      await this.save(); // legt fehlende Vorgaben wie das Cloud-Token dauerhaft ab
+    } catch (e) {
+      if (!['EACCES', 'EPERM', 'EROFS'].includes(e.code)) throw e;
+      throw new Error(`Kein Schreibrecht im Datenordner ${this.dir} (Benutzer ${process.getuid?.()}). Auf dem Server: sudo chown -R ${process.getuid?.()}:${process.getgid?.()} <Datenordner>`);
+    }
     return this;
   }
 

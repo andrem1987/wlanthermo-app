@@ -1,6 +1,6 @@
 {
-  "name": "Glutpilot",
-  "short_name": "Glutpilot",
+  "name": "wlanthermo-app",
+  "short_name": "wlanthermo-app",
   "description": "WLANThermo steuern und auswerten",
   "lang": "de",
   "start_url": "/",

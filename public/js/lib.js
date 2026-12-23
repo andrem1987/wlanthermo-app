@@ -5,11 +5,11 @@ export async function api(method, path, body) {
   try {
     res = await fetch(`/api${path}`, {
       method,
-      headers: { 'x-glutpilot': '1', ...(body ? { 'content-type': 'application/json' } : {}) },
+      headers: { 'x-wlanthermo-app': '1', ...(body ? { 'content-type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new Error('Der Glutpilot-Server ist nicht erreichbar');
+    throw new Error('Der Server der App ist nicht erreichbar');
   }
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) throw new Error(data?.error ?? `Fehler ${res.status}`);

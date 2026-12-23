@@ -56,7 +56,7 @@ function App() {
   const [page, arg] = route;
   const tab = page === 'fuehler' ? '' : page;
   const probe = page === 'fuehler' && state?.channels.find((c) => c.number === Number(arg));
-  const title = probe ? (state.cooks.find((c) => c.channel === probe.number)?.name ?? probe.name) : (TABS.find(([p]) => p === tab)?.[2] ?? 'Glutpilot');
+  const title = probe ? (state.cooks.find((c) => c.channel === probe.number)?.name ?? probe.name) : (TABS.find(([p]) => p === tab)?.[2] ?? 'wlanthermo-app');
   const parent = page === 'fuehler' ? '#/' : page === 'verlauf' && arg ? '#/verlauf' : null;
 
   let view;
@@ -68,7 +68,7 @@ function App() {
   else if (page === 'verlauf') view = arg ? html`<${CookDetail} state=${state} id=${arg} />` : html`<${History} state=${state} />`;
   else view = html`<${Grill} state=${state} />`;
 
-  const problem = !link ? 'Keine Verbindung zum Glutpilot-Server. Die Anzeige ist nicht aktuell.'
+  const problem = !link ? 'Keine Verbindung zum Server der App. Die Anzeige ist nicht aktuell.'
     : state?.system && !state.online ? `WLANThermo nicht erreichbar. Letzte Werte von ${clock(state.lastData)}.` : null;
   return html`
     <header class="top">${parent && html`<a class="back" href=${parent} aria-label="Zurück"><svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></a>`}<h1>${title}</h1>

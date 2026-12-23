@@ -9,10 +9,10 @@ services:
     labels:
       - traefik.enable=true
       - traefik.docker.network=${TRAEFIK_NETWORK:-traefik}
-      - traefik.http.routers.glutpilot.rule=Host(`${TRAEFIK_HOST}`)
-      - traefik.http.routers.glutpilot.entrypoints=websecure
-      - traefik.http.routers.glutpilot.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
-      - traefik.http.services.glutpilot.loadbalancer.server.port=8080
+      - traefik.http.routers.wlanthermo-app.rule=Host(`${TRAEFIK_HOST}`)
+      - traefik.http.routers.wlanthermo-app.entrypoints=websecure
+      - traefik.http.routers.wlanthermo-app.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      - traefik.http.services.wlanthermo-app.loadbalancer.server.port=8080
 
 networks:
   traefik:

@@ -15,7 +15,7 @@ const wait = async (fn, ms = 8000) => {
 };
 const { TEST_MQTT_URL: MQTT, TEST_INFLUX_URL: INFLUX } = process.env;
 const boot = async (env) => createApp(loadConfig({ DATA_DIR: await mkdtemp(join(tmpdir(), 'glut-')), ...env }));
-const call = (app, method, url, payload, headers = { 'x-glutpilot': '1' }) => app.inject({ method, url, payload, headers });
+const call = (app, method, url, payload, headers = { 'x-wlanthermo-app': '1' }) => app.inject({ method, url, payload, headers });
 
 function suite(name, { sim: simOpts, env, via, skip }) {
   describe(name, { skip }, () => {

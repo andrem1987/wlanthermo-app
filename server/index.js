@@ -9,6 +9,7 @@ import { createCloudServer, newToken } from './cloud.js';
 import { Cooks } from './cooks.js';
 import { Device } from './device.js';
 import { Influx } from './influx.js';
+import { dropPrivileges } from './privileges.js';
 import { InputError } from './protocol.js';
 import { Store } from './store.js';
 
@@ -73,10 +74,10 @@ export async function createApp(cfg) {
     });
     if (req.url === '/healthz') return;
     if (expected && !timingSafeEqual(hash(req.headers.authorization ?? ''), expected)) {
-      return reply.code(401).header('www-authenticate', 'Basic realm="Glutpilot", charset="UTF-8"').send({ error: 'Anmeldung nötig' });
+      return reply.code(401).header('www-authenticate', 'Basic realm="wlanthermo-app", charset="UTF-8"').send({ error: 'Anmeldung nötig' });
     }
     // Fremde Webseiten können diesen Kopf nicht ohne CORS-Freigabe setzen (Schutz vor CSRF).
-    if (!['GET', 'HEAD'].includes(req.method) && req.headers['x-glutpilot'] !== '1') {
+    if (!['GET', 'HEAD'].includes(req.method) && req.headers['x-wlanthermo-app'] !== '1') {
       return reply.code(403).send({ error: 'Anfrage abgelehnt' });
     }
   });
@@ -183,7 +184,7 @@ export async function createApp(cfg) {
     const cell = (s) => `"${String(s).replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`;
     const keys = Object.keys(h.series);
     const rows = h.time.map((t, i) => [new Date(t).toISOString(), ...keys.map((k) => String(h.series[k][i] ?? '').replace('.', ','))].join(';'));
-    reply.header('content-type', 'text/csv; charset=utf-8').header('content-disposition', 'attachment; filename="glutpilot-verlauf.csv"');
+    reply.header('content-type', 'text/csv; charset=utf-8').header('content-disposition', 'attachment; filename="wlanthermo-verlauf.csv"');
     return `\ufeff${['Zeit (UTC)', ...keys.map(label)].map(cell).join(';')}\n${rows.join('\n')}\n`;
   });
 
@@ -216,7 +217,11 @@ export async function createApp(cfg) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const cfg = loadConfig();
-  const { app, cloud } = await createApp(cfg);
+  dropPrivileges(cfg.dataDir);
+  const { app, cloud } = await createApp(cfg).catch((e) => {
+    console.error(`Start abgebrochen: ${e.message}`);
+    process.exit(1);
+  });
   if (!cfg.http.url && !cfg.mqtt.url) app.log.warn('Weder WLANTHERMO_URL noch MQTT_URL gesetzt: es kommen keine Daten an');
   await app.listen({ port: cfg.port, host: '0.0.0.0' });
   cloud.listen(cfg.cloud.port, '0.0.0.0');
