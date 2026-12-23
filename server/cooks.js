@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { estimate } from './estimate.js';
 import { Pits } from './pits.js';
+import { Presets } from './presets.js';
 import { InputError } from './protocol.js';
 
 const KEEP = 3 * 3_600_000;
@@ -44,7 +45,8 @@ function buildAlert(b) {
 
 /** Garvorgänge mit Phasen, Hinweisen und Kurzzeitpuffer für die Restzeit. */
 export class Cooks {
-  constructor(store, device, pits = new Pits(store)) {
+  constructor(store, device, pits = new Pits(store), presets = new Presets(store)) {
+    this.presets = presets;
     this.pits = pits;
     this.store = store;
     this.device = device;
@@ -171,6 +173,7 @@ export class Cooks {
       alerts: c.alerts ?? [],
       pull: pullTemp(c),
       phase: phaseOf(c),
+      tone: c.tone ?? this.presets.toneOf(c.meat),
       ambient: amb ? { number: amb.number, name: this.pits.nameOf(amb), temp: amb.temp } : null,
       eta: this.#eta(c, now),
     };
@@ -209,6 +212,8 @@ export class Cooks {
       id: randomUUID(),
       name: text(b.name, 60) || channel.name,
       meat: text(b.meat, 40),
+      tone: this.presets.toneOf(text(b.meat, 40)),
+      icon: /^[a-z-]{1,30}$/.test(b.icon ?? '') ? b.icon : this.presets.iconOf(text(b.meat, 40), text(b.name, 60)),
       doneness: text(b.doneness, 40),
       channel: channel.number,
       ambientChannel: b.ambientChannel === undefined || b.ambientChannel === null ? null : Number(b.ambientChannel) || 0,
@@ -295,7 +300,7 @@ export class Cooks {
     if (!c) throw new InputError('Dieser Link gilt nicht mehr', 404);
     const v = this.viewOf(c);
     return {
-      name: c.name, meat: c.meat, doneness: c.doneness, unit: c.unit, target: c.target, pull: v.pull, startTemp: c.startTemp,
+      name: c.name, meat: c.meat, tone: v.tone, doneness: c.doneness, unit: c.unit, target: c.target, pull: v.pull, startTemp: c.startTemp,
       start: c.start, end: c.end, phase: v.phase, reachedAt: c.reachedAt, restAt: c.restAt, restMin: c.restMin ?? 0, peak: c.peak ?? null,
       temp: c.end ? null : this.#temp(c.channel), ambient: c.end || !v.ambient ? null : { temp: v.ambient.temp }, eta: c.end ? { state: 'none' } : v.eta,
       now: Date.now(), online: this.device.online,

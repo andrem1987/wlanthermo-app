@@ -10,6 +10,7 @@ import { Cooks } from './cooks.js';
 import { Device } from './device.js';
 import { Influx } from './influx.js';
 import { Pits } from './pits.js';
+import { Presets } from './presets.js';
 import { dropPrivileges } from './privileges.js';
 import { InputError } from './protocol.js';
 import { Store } from './store.js';
@@ -23,8 +24,9 @@ export async function createApp(cfg) {
   const store = await new Store(cfg.dataDir).load();
   const device = new Device(cfg, app.log);
   const pits = new Pits(store);
+  const presets = new Presets(store);
   const influx = new Influx(cfg.influx, app.log);
-  const cooks = new Cooks(store, device, pits);
+  const cooks = new Cooks(store, device, pits, presets);
   const clients = new Set();
   const assets = loadAssets(root);
 
@@ -52,6 +54,7 @@ export async function createApp(cfg) {
     cooks: cooks.view(),
     events: cooks.recentEvents(),
     settings: store.data.settings,
+    presetsRev: presets.rev,
   });
 
   // ---- Live-Updates (Server-Sent Events), höchstens eines pro Sekunde ----
@@ -133,6 +136,10 @@ export async function createApp(cfg) {
     push();
     return r;
   });
+
+  app.get('/api/presets', async () => presets.view());
+  app.put('/api/presets', async (req) => { const r = await presets.save(req.body?.rev, req.body?.categories); push(); return r; });
+  app.post('/api/presets/reset', async () => { const r = await presets.reset(); push(); return r; });
 
   app.get('/api/cooks', async () => cooks.all);
   app.post('/api/cooks', async (req, reply) => {

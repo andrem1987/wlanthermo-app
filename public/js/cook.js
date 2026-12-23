@@ -1,6 +1,6 @@
 import { html, useState } from '../vendor/preact.js';
 import { api, command, deg, toast, toUnit, toUnitDiff, useBusy } from './lib.js';
-import { MEATS } from './meats.js';
+import { FoodIcon } from './icons.js';
 import { Segments, Sheet, Stepper } from './parts.js';
 
 const candidates = (state, channel) => state.channels.filter((c) => c.temp !== null && c.number !== channel).sort((a, b) => Boolean(b.pit) - Boolean(a.pit) || a.number - b.number);
@@ -24,9 +24,12 @@ function Resting({ target, carry, setCarry, restMin, setRestMin }) {
     <${Stepper} label="Ruhezeit" value=${restMin} min=${0} max=${240} steps=${[1, 5]} unit=" Min" onChange=${setRestMin} />`;
 }
 
+const FREE = { id: 'eigenes', name: 'Eigenes', icon: 'barbecue', tone: 'none', cuts: [] };
+
 export function StartCook({ state, channel, preset, onClose }) {
+  const meats = [...(state.presets?.categories ?? []), FREE];
   const unit = state.system.unit;
-  const [meat, setMeat] = useState(preset ? MEATS.find((m) => m.name === preset.meat) ?? MEATS[MEATS.length - 1] : null);
+  const [meat, setMeat] = useState(preset ? meats.find((m) => m.name === preset.meat) ?? { ...FREE, name: preset.meat || FREE.name } : null);
   const [cut, setCut] = useState(null);
   const [level, setLevel] = useState(null);
   const [name, setName] = useState(preset?.name ?? '');
@@ -51,7 +54,7 @@ export function StartCook({ state, channel, preset, onClose }) {
 
   const start = () => run(async () => {
     await api('POST', '/cooks', {
-      channel: channel.number, target, name: name || channel.name, meat: meat.name,
+      channel: channel.number, target, name: name || channel.name, meat: meat.name, icon: cut?.icon || (cut || !preset ? meat.icon : preset.icon) || '',
       carry, restMin, alerts,
       doneness: level ? (toUnit(level.temp, unit) === target ? level.name : '') : preset?.target === target ? preset.doneness : '', ambientChannel: ambient,
     });
@@ -68,9 +71,9 @@ export function StartCook({ state, channel, preset, onClose }) {
 
   return html`<${Sheet} title=${`Garvorgang auf ${channel.name}`} onClose=${onClose}>
     ${!preset && html`<h3>Was liegt auf dem Grill?</h3>
-    <div class="choices">${MEATS.map((m) => html`<button key=${m.name} type="button" aria-pressed=${m === meat} onClick=${() => pickMeat(m)}>${m.name}</button>`)}</div>`}
+    <div class="choices">${meats.map((m) => html`<button key=${m.id} type="button" aria-pressed=${m.id === meat?.id} onClick=${() => pickMeat(m)}><${FoodIcon} name=${m.icon} />${m.name}</button>`)}</div>`}
     ${!preset && meat?.cuts.length > 0 && html`<h3>Stück</h3>
-      <div class="choices">${meat.cuts.map((c) => html`<button key=${c.name} type="button" aria-pressed=${c === cut} onClick=${() => pickCut(c)}>${c.name}</button>`)}</div>`}
+      <div class="choices">${meat.cuts.map((c) => html`<button key=${c.id} type="button" aria-pressed=${c.id === cut?.id} onClick=${() => pickCut(c)}><${FoodIcon} name=${c.icon || meat.icon} />${c.name}</button>`)}</div>`}
     ${ready && html`
       <h3>Zieltemperatur im Kern</h3>
       ${cut?.levels.length > 1 && html`<${Segments} label="Garstufe" value=${toUnit(level.temp, unit) === target ? level.name : ''}

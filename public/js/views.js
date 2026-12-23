@@ -2,7 +2,7 @@ import { html, useEffect, useMemo, useRef, useState } from '../vendor/preact.js'
 import { HistoryChart, useHistory } from './chart.js';
 import { AddAlert, EditChannel, EditCook, RepeatCook, ShareCook, StartCook, alertText } from './cook.js';
 import { api, chime, clock, command, day, deg, duration, etaText, readable, toast, unlockAudio, useBusy, useTick } from './lib.js';
-import { toneOf } from './meats.js';
+import { FoodIcon, ICONS } from './icons.js';
 import { Dial, PIT_TEXT, PitBar, PitDial, Segments, Slot, Stepper, pitState } from './parts.js';
 
 const HOUR = 3_600_000;
@@ -55,9 +55,9 @@ export function Grill({ state }) {
       const k = cookOf(c);
       const eta = k && etaText(k);
       return html`<li key=${c.number}><a class="probe" href=${`#/fuehler/${c.number}`}>
-        <${Dial} temp=${c.temp} target=${k?.target} start=${k?.startTemp} pull=${k?.pull} tone=${toneOf(k?.meat)} done=${k?.phase === 'ready'} unit=${state.system.unit} />
+        <${Dial} temp=${c.temp} target=${k?.target} start=${k?.startTemp} pull=${k?.pull} tone=${k?.tone} done=${k?.phase === 'ready'} unit=${state.system.unit} />
         <span class="probe-text">
-          <span class="probe-name"><i class="dot" style=${{ background: readable(c.color) }}></i>${k ? k.name : c.name}</span>
+          <span class="probe-name">${ICONS[k?.icon] ? html`<${FoodIcon} name=${k.icon} color=${readable(c.color)} />` : html`<i class="dot" style=${{ background: readable(c.color) }}></i>`}${k ? k.name : c.name}</span>
           ${k ? html`<strong class=${`ph-${k.phase}`}>${eta.main}</strong><span>${eta.sub}</span><span>Ziel ${deg(k.target)}${k.doneness ? `, ${k.doneness}` : ''}</span>`
             : html`<span>Kein Garvorgang</span><span>Kanal ${c.number}</span>`}
           ${outOfRange(c) && (!k || k.phase === 'cook') && html`<span class="warn">${c.temp >= c.max ? `Über ${deg(c.max)}` : `Unter ${deg(c.min)}`}</span>`}
@@ -94,7 +94,7 @@ export function Probe({ state, number }) {
     : cook.phase === 'short' ? html`<button class="btn" type="button" disabled=${busy} onClick=${() => act('resume', 'Gart weiter bis zum Ziel')}>Zurück auf den Grill</button>` : null;
   return html`<section class="detail">
     <div class="detail-top">
-      ${c.pit ? html`<${PitDial} c=${c} />` : html`<${Dial} large temp=${c.temp} target=${cook?.target ?? pm?.set} pull=${cook?.pull} start=${cook?.startTemp} ambient=${amb?.temp ?? null} tone=${toneOf(cook?.meat)} done=${cook?.phase === 'ready'} unit=${state.system.unit} />`}
+      ${c.pit ? html`<${PitDial} c=${c} />` : html`<${Dial} large temp=${c.temp} target=${cook?.target ?? pm?.set} pull=${cook?.pull} start=${cook?.startTemp} ambient=${amb?.temp ?? null} tone=${cook?.tone} done=${cook?.phase === 'ready'} unit=${state.system.unit} />`}
       ${c.pit && c.temp !== null && html`<p class=${`eta pit-${pitState(c)}`}><strong>${PIT_TEXT[pitState(c)]}</strong>${pm ? `Pitmaster regelt auf ${deg(pm.set)}` : 'Garraum'}</p>`}
       ${cook && html`<p class=${`eta ph-${cook.phase}`}><strong>${eta.main}</strong>${eta.sub}</p>`}
       ${c.temp === null && !cook && html`<p class="eta"><strong>Kein Fühler gesteckt</strong>Einstecken, dann erscheinen hier die Messwerte</p>`}
@@ -195,7 +195,7 @@ export function History({ state }) {
     <section><h2>Garvorgänge</h2>
       ${cooks && !cooks.length && html`<p class="empty">Noch keine. Starte einen Garvorgang auf einem Fühler, dann kannst du ihn hier später vergleichen.</p>`}
       <ul class="cooks">${cooks?.map((c) => html`<li key=${c.id}><a href=${`#/verlauf/${c.id}`}>
-        <span><b>${c.name}</b>${day(c.start)}, ${clock(c.start)}</span>
+        <${FoodIcon} name=${ICONS[c.icon] ? c.icon : 'barbecue'} /><span><b>${c.name}</b>${day(c.start)}, ${clock(c.start)}</span>
         <span class="cook-right"><b>${deg(c.target)}</b>${c.end ? duration(c.end - c.start) : 'läuft'}</span></a></li>`)}</ul>
     </section></div>`;
 }

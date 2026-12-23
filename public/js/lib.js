@@ -69,6 +69,9 @@ export function duration(ms) {
   if (h >= 48) return `${Math.floor(h / 24)} T ${h % 24} Std`;
   return h ? `${h} Std ${m % 60} Min` : `${m} Min`;
 }
+/** Eingabe in Geräteeinheit zurück nach °C, so werden Gargüter gespeichert. */
+export const fromUnit = (v, unit) => (unit === 'F' ? Math.round(((v - 32) / 1.8) * 100) / 100 : v);
+export const fromUnitDiff = (d, unit) => (unit === 'F' ? Math.round((d / 1.8) * 100) / 100 : d);
 /** Temperaturunterschied, z. B. Nachgaren, in die Geräteeinheit umrechnen. */
 export const toUnitDiff = (d, unit) => (unit === 'F' ? Math.round(d * 1.8) : d);
 export const toUnit = (c, unit) => (unit === 'F' ? Math.round(c * 1.8 + 32) : c);

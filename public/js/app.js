@@ -1,10 +1,11 @@
 import { html, render, useEffect, useRef, useState } from '../vendor/preact.js';
 import { api, chime, clock, toast, unlockAudio, useToast } from './lib.js';
 import { Battery, Icon } from './parts.js';
+import { PresetsView } from './presets.js';
 import { PullArea } from './pull.js';
 import { CookDetail, DeviceView, Grill, History, Pitmaster, Probe } from './views.js';
 
-const TABS = [['', 'grill', 'Grill'], ['pitmaster', 'pit', 'Pitmaster'], ['verlauf', 'verlauf', 'Verlauf'], ['geraet', 'geraet', 'Gerät']];
+const TABS = [['', 'grill', 'Grill'], ['pitmaster', 'pit', 'Pitmaster'], ['gargut', 'gargut', 'Gargut'], ['verlauf', 'verlauf', 'Verlauf'], ['geraet', 'geraet', 'Gerät']];
 const parse = () => location.hash.replace(/^#\/?/, '').split('/');
 
 function useLive() {
@@ -87,7 +88,14 @@ function useEvents(state) {
 }
 
 function App() {
-  const [state, link, refresh] = useLive();
+  const [live, link, refresh] = useLive();
+  const [presets, setPresets] = useState(null);
+  const rev = live?.presetsRev;
+  useEffect(() => {
+    if (rev === undefined || rev === presets?.rev) return;
+    api('GET', '/presets').then(setPresets).catch((e) => toast(e.message, 'error'));
+  }, [rev]);
+  const state = live && { ...live, presets };
   const [route, setRoute] = useState(parse);
   const [note, closeNote] = useToast();
   const [events, dismiss] = useEvents(state);
@@ -107,6 +115,7 @@ function App() {
 
   let view;
   if (!state) view = html`<p class="empty">Verbindung wird aufgebaut …</p>`;
+  else if (page === 'gargut') view = html`<${PresetsView} data=${presets} unit=${state.system?.unit ?? 'C'} onSaved=${setPresets} />`;
   else if (page === 'geraet') view = html`<${DeviceView} state=${state} />`;
   else if (!state.system) view = html`<div class="empty"><p>Noch keine Daten vom WLANThermo.</p><p>Unter <a href="#/geraet">Gerät</a> siehst du, welche Verbindung fehlt.</p></div>`;
   else if (page === 'fuehler') view = html`<${Probe} key=${arg} state=${state} number=${Number(arg)} />`;
