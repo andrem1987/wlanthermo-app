@@ -1,4 +1,5 @@
-// Ganze App gegen den Simulator. MQTT und InfluxDB nur, wenn TEST_MQTT_URL / TEST_INFLUX_URL gesetzt sind.
+// Ganze App gegen den Simulator. MQTT und InfluxDB nur, wenn TEST_MQTT_URL / TEST_INFLUX_URL gesetzt sind
+// (dazu TEST_INFLUX_DATABASE = vorhandener Bucket oder Datenbank und TEST_INFLUX_TOKEN).
 import assert from 'node:assert/strict';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -104,7 +105,7 @@ describe('App', () => {
   let sim, ctx;
   before(async () => {
     sim = startSimulator({ port: 18084, password: 'pw' });
-    ctx = await boot({ WLANTHERMO_URL: '127.0.0.1:18084', WLANTHERMO_POLL_SECONDS: '2', INFLUX_URL: INFLUX, INFLUX_DATABASE: `test${Date.now()}`, INFLUX_WRITE_SECONDS: '5' });
+    ctx = await boot({ WLANTHERMO_URL: '127.0.0.1:18084', WLANTHERMO_POLL_SECONDS: '2', INFLUX_URL: INFLUX, INFLUX_DATABASE: process.env.TEST_INFLUX_DATABASE, INFLUX_TOKEN: process.env.TEST_INFLUX_TOKEN, INFLUX_DEVICE_TAG: `test${Date.now()}`, INFLUX_WRITE_SECONDS: '5' });
     await wait(() => ctx.device.online);
   });
   after(async () => { await ctx.app.close(); await sim.close(); });

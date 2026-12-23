@@ -1,5 +1,5 @@
-// InfluxDB über die v1-kompatiblen Endpunkte /write und /query (InfluxQL).
-// Diese gibt es in InfluxDB 1.x, 2.x (Bucket = Datenbankname) und 3 Core.
+// Externe InfluxDB 2 oder 3 über die Endpunkte /write und /query (InfluxQL), die beide Versionen haben.
+// Version 2: Datenbank = Bucket. Die Zuordnung (DBRP) legt InfluxDB beim Erstellen des Buckets selbst an.
 
 const HOUR = 3_600_000;
 const MAX_QUEUE = 20_000;
@@ -44,10 +44,7 @@ export class Influx {
   }
 
   headers() {
-    const { token, user, password } = this.cfg;
-    if (token) return { authorization: `Token ${token}` };
-    if (user) return { authorization: `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}` };
-    return {};
+    return this.cfg.token ? { authorization: `Token ${this.cfg.token}` } : {};
   }
 
   record(data, now = Date.now()) {
@@ -80,7 +77,15 @@ export class Influx {
     this.status.queued = this.queue.length;
   }
 
-  async #write(lines, retry = true) {
+  #explain(status, text) {
+    if (status === 401 || status === 403) return 'InfluxDB lehnt den Zugriff ab. INFLUX_TOKEN und seine Rechte prüfen';
+    if (/bucket|dbrp|database/i.test(text) && /not found|could not find|no .*mapping/i.test(text)) {
+      return `InfluxDB kennt „${this.cfg.database}“ nicht. Bei Version 2 muss der Bucket angelegt sein (INFLUX_DATABASE)`;
+    }
+    return `InfluxDB antwortet mit ${status}: ${text}`;
+  }
+
+  async #write(lines) {
     const url = `${this.cfg.url}/write?${new URLSearchParams({ db: this.cfg.database, precision: 'ms' })}`;
     const res = await fetch(url, {
       method: 'POST',
@@ -90,31 +95,30 @@ export class Influx {
     });
     if (res.ok) return void (await res.arrayBuffer());
     const text = (await res.text()).slice(0, 300);
-    if (res.status === 404 && retry && /database/i.test(text)) {
-      // Nur InfluxDB 1.x legt die Datenbank nicht selbst an.
-      await this.#raw(`CREATE DATABASE "${this.cfg.database.replace(/"/g, '')}"`, 'POST');
-      return this.#write(lines, false);
-    }
-    throw new Error(`InfluxDB antwortet mit ${res.status}: ${text}`);
+    throw new Error(this.#explain(res.status, text));
   }
 
-  async #raw(q, method = 'GET') {
+  async #raw(q) {
     const params = new URLSearchParams({ db: this.cfg.database, q, epoch: 'ms' });
     const res = await fetch(`${this.cfg.url}/query?${params}`, {
-      method, headers: { ...this.headers(), accept: 'application/json' }, signal: AbortSignal.timeout(20_000),
+      headers: { ...this.headers(), accept: 'application/json' }, signal: AbortSignal.timeout(20_000),
     });
     const text = await res.text();
     if (!res.ok) {
-      // Noch nichts geschrieben: Tabelle oder Datenbank existiert nicht.
-      if (/not found|does not exist/i.test(text) && res.status !== 401) return [];
-      throw new Error(`InfluxDB antwortet mit ${res.status}: ${text.slice(0, 300)}`);
+      if (this.#nothingYet(text)) return [];
+      throw new Error(this.#explain(res.status, text.slice(0, 300)));
     }
     const result = JSON.parse(text).results?.[0] ?? {};
     if (result.error) {
-      if (/not found|does not exist/i.test(result.error)) return [];
-      throw new Error(result.error);
+      if (this.#nothingYet(result.error)) return [];
+      throw new Error(this.#explain(res.status, result.error));
     }
     return result.series ?? [];
+  }
+
+  /** Version 3 meldet Tabelle oder Datenbank als unbekannt, solange noch nichts geschrieben wurde. */
+  #nothingYet(text) {
+    return /(table|measurement|database)\b.*(not found|does not exist)/i.test(text) && !/bucket|dbrp|mapping/i.test(text);
   }
 
   #ok() { this.status.ok = true; this.status.error = ''; }

@@ -27,35 +27,6 @@ services:
       INFLUX_URL: ${INFLUX_URL:-}
       INFLUX_DATABASE: ${INFLUX_DATABASE:-wlanthermo}
       INFLUX_TOKEN: ${INFLUX_TOKEN:-}
-      INFLUX_USER: ${INFLUX_USER:-}
-      INFLUX_PASSWORD: ${INFLUX_PASSWORD:-}
       INFLUX_WRITE_SECONDS: ${INFLUX_WRITE_SECONDS:-10}
     volumes:
       - ./data:/data
-
-  # Übergibt den Datenordner einmalig an den Benutzer der InfluxDB (1500)
-  influxdb-init:
-    image: influxdb:3-core
-    profiles: [influx]
-    user: root
-    entrypoint: [chown, -R, "1500:1500", /data]
-    command: []
-    volumes:
-      - ./influx:/data
-
-  # Nur im internen Docker-Netz erreichbar, deshalb ohne Token.
-  influxdb:
-    image: influxdb:3-core
-    profiles: [influx]
-    restart: unless-stopped
-    depends_on:
-      influxdb-init: { condition: service_completed_successfully }
-    command:
-      - influxdb3
-      - serve
-      - --node-id=wlanthermo-app
-      - --object-store=file
-      - --data-dir=/var/lib/influxdb3/data
-      - --without-auth
-    volumes:
-      - ./influx:/var/lib/influxdb3/data

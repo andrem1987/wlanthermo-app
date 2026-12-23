@@ -37,8 +37,6 @@ export function loadConfig(e = env) {
       url: httpUrl(e.INFLUX_URL),
       database: str(e.INFLUX_DATABASE, 'wlanthermo') || 'wlanthermo',
       token: str(e.INFLUX_TOKEN),
-      user: str(e.INFLUX_USER),
-      password: str(e.INFLUX_PASSWORD),
       deviceTag: str(e.INFLUX_DEVICE_TAG, 'wlanthermo') || 'wlanthermo',
       writeMs: Math.max(5, num(e.INFLUX_WRITE_SECONDS, 10)) * 1000,
     },

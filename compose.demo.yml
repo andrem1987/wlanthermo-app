@@ -5,7 +5,7 @@ services:
       WLANTHERMO_URL: http://simulator:8081
       WLANTHERMO_PASSWORD: ""
       MQTT_URL: ""
-      INFLUX_DATABASE: wlanthermo_demo
+      INFLUX_DATABASE: ${INFLUX_DEMO_DATABASE:-wlanthermo_demo}
   simulator:
     image: wlanthermo-app:latest
     command: node simulator/simulator.js

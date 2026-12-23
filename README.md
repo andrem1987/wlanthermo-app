@@ -1,6 +1,6 @@
 # wlanthermo-app
 
-Mobile Web-App für das WLANThermo (ESP32-Firmware). Zeigt Fühler und Restzeit, steuert Pitmaster und Alarme über **HTTP-API und MQTT**, schreibt alle Werte in **InfluxDB** und nimmt Messwerte über den **benutzerdefinierten Cloud Service** aus jedem WLAN an.
+Mobile Web-App für das WLANThermo (ESP32-Firmware). Zeigt Fühler und Restzeit, steuert Pitmaster und Alarme über **HTTP-API und MQTT**, schreibt alle Werte in deine **InfluxDB** (Version 2 oder 3) und nimmt Messwerte über den **benutzerdefinierten Cloud Service** aus jedem WLAN an.
 
 ![Übersicht, Garvorgang, Garstufe wählen, Verlauf](docs/screens.png)
 
@@ -12,7 +12,7 @@ cp .env.example .env             # Adressen eintragen
 docker compose up -d --build
 ```
 
-Die Ordner `data` und `influx` entstehen beim ersten Start mit den passenden Rechten.
+Der Ordner `data` entsteht beim ersten Start mit den passenden Rechten.
 
 Danach `http://<server>:8080` am Handy öffnen und „Zum Startbildschirm hinzufügen“.
 
@@ -21,6 +21,8 @@ Ohne Grill ausprobieren, mit simuliertem WLANThermo im Zeitraffer:
 ```bash
 docker compose -f compose.yml -f compose.demo.yml up -d --build
 ```
+
+Die Demo schreibt nach `wlanthermo_demo`, damit deine echten Daten sauber bleiben. Bei InfluxDB 2 diesen Bucket vorher anlegen.
 
 ## Verbindung zum WLANThermo
 
@@ -62,13 +64,17 @@ docker compose -f compose.yml -f compose.traefik.yml up -d
 
 ## InfluxDB
 
-Mitgeliefert wird InfluxDB 3 Core, nur im internen Docker-Netz und ohne Token. Für eine eigene Instanz `COMPOSE_PROFILES` leer lassen und setzen:
+Die App bringt keine eigene Datenbank mit, sondern nutzt eine vorhandene InfluxDB. Ohne `INFLUX_URL` läuft sie auch, dann aber ohne Verlauf.
 
-| Version | Einstellung |
-| --- | --- |
-| 3 Core | `INFLUX_URL`, `INFLUX_DATABASE`, `INFLUX_TOKEN` |
-| 2.x | `INFLUX_URL`, `INFLUX_DATABASE` = Name des vorhandenen Buckets, `INFLUX_TOKEN` |
-| 1.x | `INFLUX_URL`, `INFLUX_DATABASE`, bei Bedarf `INFLUX_USER` und `INFLUX_PASSWORD` |
+| | InfluxDB 2 | InfluxDB 3 |
+| --- | --- | --- |
+| `INFLUX_URL` | z. B. `http://192.168.1.10:8086` | z. B. `http://192.168.1.10:8181` |
+| `INFLUX_DATABASE` | Name des Buckets, vorher anlegen | Name der Datenbank, entsteht beim ersten Schreiben |
+| `INFLUX_TOKEN` | API-Token mit Lese- und Schreibrecht für den Bucket | Token mit Zugriff auf die Datenbank |
+
+Die Adresse muss aus dem Container erreichbar sein, `localhost` geht nicht. Ob es klappt, zeigt die App unter „Gerät“.
+
+Findet Version 2 einen vorhandenen Bucket nicht, fehlt bei ihm die DBRP-Zuordnung (möglich bei Buckets aus alten Versionen). Anlegen mit `influx v1 dbrp create --db wlanthermo --rp autogen --bucket-id <id> --default`.
 
 Messreihen: `wlanthermo_temperature` (Tag `channel`, Felder `temp`, `name`), `wlanthermo_pitmaster` (Tag `pitmaster`, Felder `value`, `set`, `mode`, `active`), `wlanthermo_system` (`rssi`, `soc`). Geschrieben wird alle 10 Sekunden. Fällt die InfluxDB aus, warten bis zu 20.000 Einträge im Speicher.
 
@@ -82,7 +88,7 @@ Garvorgänge, Notizen und Cloud-Token liegen in `data/wlanthermo-app.json`.
 npm ci
 npm test
 # zusätzlich gegen echten Broker und echte InfluxDB:
-TEST_MQTT_URL=mqtt://127.0.0.1:1883 TEST_INFLUX_URL=http://127.0.0.1:8086 npm test
+TEST_MQTT_URL=mqtt://127.0.0.1:1883 TEST_INFLUX_URL=http://127.0.0.1:8086 TEST_INFLUX_DATABASE=test TEST_INFLUX_TOKEN=... npm test
 ```
 
 `server/protocol.js` beschreibt das Datenformat der Firmware. Wichtig: `setpitmaster` wertet die Position in der Liste aus, nicht die `id`. Deshalb schickt die App immer alle Pitmaster mit.
