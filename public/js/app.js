@@ -14,7 +14,7 @@ function useLive() {
     const open = () => {
       es?.close();
       es = new EventSource('/api/events');
-      es.onmessage = (e) => { set(JSON.parse(e.data)); setLink(true); };
+      es.onmessage = (e) => { const d = JSON.parse(e.data); set({ ...d, cooks: d.cooks.map((c) => ({ ...c, now: d.now })) }); setLink(true); };
       es.onerror = () => { setLink(false); if (es.readyState === 2) setTimeout(open, 5000); };
     };
     open();
@@ -49,26 +49,30 @@ function useUpdate(state) {
   return stale;
 }
 
-function useReadyAlert(state) {
-  const [open, setOpen] = useState([]);
-  const seen = useRef(null);
+/** Meldungen vom Server, bis sie bestätigt sind. Was am Handy schon weggetippt wurde, bleibt weg. */
+function useEvents(state) {
+  const [seen, setSeen] = useState(() => { try { return JSON.parse(localStorage.getItem('seen')) ?? []; } catch { return []; } });
+  const rung = useRef(new Set());
+  const open = (state?.events ?? []).filter((e) => !seen.includes(e.id));
+  const key = open.map((e) => e.id).join();
   useEffect(() => {
-    if (!state) return;
-    const ready = state.cooks.filter((c) => c.reachedAt);
-    if (seen.current === null) { seen.current = new Set(ready.map((c) => c.id)); return; }
-    const fresh = ready.filter((c) => !seen.current.has(c.id));
-    seen.current = new Set(ready.map((c) => c.id));
-    setOpen((o) => [...o.filter((x) => ready.some((c) => c.id === x.id)), ...fresh]);
+    const fresh = open.filter((e) => !rung.current.has(e.id));
+    fresh.forEach((e) => rung.current.add(e.id));
     if (fresh.length) chime();
-  }, [state]);
-  return [open, (id) => setOpen((o) => o.filter((c) => c.id !== id))];
+  }, [key]);
+  const dismiss = (id) => setSeen((s) => {
+    const n = [...s, id].slice(-60);
+    try { localStorage.setItem('seen', JSON.stringify(n)); } catch { /* gilt dann nur für diese Sitzung */ }
+    return n;
+  });
+  return [open.slice(-4), dismiss];
 }
 
 function App() {
   const [state, link] = useLive();
   const [route, setRoute] = useState(parse);
   const [note, closeNote] = useToast();
-  const [ready, dismiss] = useReadyAlert(state);
+  const [events, dismiss] = useEvents(state);
   const stale = useUpdate(state);
   useEffect(() => {
     const go = () => { setRoute(parse()); scrollTo(0, 0); };
@@ -99,7 +103,7 @@ function App() {
       ${state?.system?.soc !== null && state?.system && html`<span class="battery">Akku ${state.system.soc} %</span>`}</header>
     ${stale && html`<div class="updatebar" role="status"><span>Neue Version verfügbar</span><button type="button" onClick=${() => location.reload()}>Aktualisieren</button></div>`}
     ${problem && html`<p class="problem" role="alert">${problem}</p>`}
-    ${ready.map((c) => html`<div key=${c.id} class="readybar" role="alert"><a href=${`#/fuehler/${c.channel}`}>${c.name} hat ${Math.round(c.target)}° erreicht</a><button type="button" onClick=${() => dismiss(c.id)}>Verstanden</button></div>`)}
+    ${events.map((e) => html`<div key=${e.id} class=${`eventbar ev-${e.kind}`} role="alert"><a href=${`#/fuehler/${e.channel}`}>${e.text}<small>${clock(e.at)}</small></a><button type="button" onClick=${() => dismiss(e.id)}>Verstanden</button></div>`)}
     <main class=${problem ? 'stale' : ''}>${view}</main>
     <nav class="tabs" aria-label="Bereiche">${TABS.map(([p, icon, text]) => html`<a key=${p} href=${`#/${p}`} aria-current=${p === tab ? 'page' : null}><${Icon} name=${icon} />${text}</a>`)}</nav>
     ${note && html`<div class=${`toast ${note.kind}`} role="status" onClick=${closeNote}>${note.text}</div>`}`;

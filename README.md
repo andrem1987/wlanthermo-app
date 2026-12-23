@@ -24,6 +24,19 @@ docker compose -f compose.yml -f compose.demo.yml up -d --build
 
 Die Demo schreibt nach `wlanthermo_demo`, damit deine echten Daten sauber bleiben. Bei InfluxDB 2 diesen Bucket vorher anlegen.
 
+## Garvorgang
+
+1. Fleisch, Stück und Garstufe wählen oder eine eigene Zieltemperatur einstellen.
+2. **Restzeit** und voraussichtliche Uhrzeit erscheinen nach etwa fünf Minuten, 5 Minuten vorher kommt eine Meldung.
+3. **Vom Grill nehmen:** Bei Stücken, die nachgaren, meldet sich die App einige Grad vor dem Ziel. Markierung im Ring.
+4. **Ruhen:** Fühler stecken lassen. Die App zählt die Ruhezeit und warnt, falls der Kern das Ziel nicht mehr erreicht.
+
+Dazu kommen eigene **Hinweise** (Kern, Garraum zu heiß oder zu kalt, Zeit, regelmäßig), ein **Link zum Teilen** nur zum Ansehen und **Nochmal garen** mit allen Einstellungen aus dem Verlauf.
+
+Meldungen erscheinen und klingen nur bei geöffneter App. Bei gesperrtem Handy meldet sich das WLANThermo selbst, wenn beim Start „Alarm am WLANThermo setzen“ aktiv ist. Eigene Hinweise kennt es nicht.
+
+Geteilte Links (`/s/...`) und die Dateien der Oberfläche sind auch bei gesetztem `APP_PASSWORD` ohne Anmeldung lesbar, alles andere nicht.
+
 ## Verbindung zum WLANThermo
 
 | Weg | Liest | Steuert | Einstellung |

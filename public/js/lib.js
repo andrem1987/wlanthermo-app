@@ -57,13 +57,23 @@ export function duration(ms) {
   if (h >= 48) return `${Math.floor(h / 24)} T ${h % 24} Std`;
   return h ? `${h} Std ${m % 60} Min` : `${m} Min`;
 }
+/** Temperaturunterschied, z. B. Nachgaren, in die Geräteeinheit umrechnen. */
+export const toUnitDiff = (d, unit) => (unit === 'F' ? Math.round(d * 1.8) : d);
 export const toUnit = (c, unit) => (unit === 'F' ? Math.round(c * 1.8 + 32) : c);
 
 export function etaText(cook) {
   const e = cook.eta;
-  if (cook.reachedAt || e.state === 'reached') return { main: 'Fertig', sub: cook.reachedAt ? `Ziel erreicht um ${clock(cook.reachedAt)}` : 'Ziel erreicht' };
+  const rested = cook.restAt ? cook.now - cook.restAt : 0;
+  const left = (cook.restMin ?? 0) * 60_000 - rested;
+  if (cook.phase === 'ready') {
+    if (cook.restAt && left > 0) return { main: 'Fertig gegart', sub: `ruht noch ${duration(Math.max(left, 60_000))}` };
+    return { main: 'Fertig', sub: cook.restAt ? `hat ${duration(rested)} geruht` : `Ziel erreicht um ${clock(cook.reachedAt)}` };
+  }
+  if (cook.phase === 'pull') return { main: 'Vom Grill nehmen', sub: `Beim Ruhen steigt der Kern noch auf ${deg(cook.target)}` };
+  if (cook.phase === 'rest') return { main: 'Ruht', sub: left > 0 ? `noch ${duration(Math.max(left, 60_000))}, bisher höchstens ${deg(cook.peak, 1)}` : `seit ${duration(rested)}, bisher höchstens ${deg(cook.peak, 1)}` };
+  if (cook.phase === 'short') return { main: 'Ziel nicht erreicht', sub: `Kern kam nur auf ${deg(cook.peak, 1)}` };
   switch (e.state) {
-    case 'ok': return { main: `noch ${duration(e.minutes * 60_000)}`, sub: `fertig gegen ${clock(e.readyAt)}` };
+    case 'ok': return { main: `noch ${duration(e.minutes * 60_000)}`, sub: `${cook.carry ? 'vom Grill' : 'fertig'} gegen ${clock(e.readyAt)}` };
     case 'measuring': return { main: 'Restzeit folgt', sub: 'braucht etwa 5 Minuten Messwerte' };
     case 'plateau': return { main: 'Plateau', sub: 'Temperatur steigt gerade kaum' };
     case 'falling': return { main: 'Kühlt ab', sub: 'Temperatur fällt' };

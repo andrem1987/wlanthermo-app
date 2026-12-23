@@ -47,6 +47,7 @@ export async function createApp(cfg) {
     channels: device.data?.channels ?? [],
     pitmasters: device.data?.pitmasters ?? [],
     cooks: cooks.view(),
+    events: cooks.recentEvents(),
     settings: store.data.settings,
   });
 
@@ -60,6 +61,7 @@ export async function createApp(cfg) {
       for (const c of clients) c.write(msg);
     }, 300);
   };
+  const timers = setInterval(() => { if (cooks.tick()) push(); }, 5000);
   const beat = setInterval(() => { for (const c of clients) c.write(': ping\n\n'); }, 20_000);
 
   device.on('data', (d) => { cooks.onData(d); influx.record(d); push(); });
@@ -76,7 +78,8 @@ export async function createApp(cfg) {
       'referrer-policy': 'no-referrer',
       'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'",
     });
-    if (req.url === '/healthz') return;
+    // Geteilte Garvorgänge sind ohne Anmeldung lesbar, die Oberfläche enthält keine Daten.
+    if (['/healthz', '/s/:token', '/api/share/:token', '/v/:version/*'].includes(req.routeOptions.url)) return;
     if (expected && !timingSafeEqual(hash(req.headers.authorization ?? ''), expected)) {
       return reply.code(401).header('www-authenticate', 'Basic realm="wlanthermo-app", charset="UTF-8"').send({ error: 'Anmeldung nötig' });
     }
@@ -129,6 +132,13 @@ export async function createApp(cfg) {
     push();
     return c;
   });
+  const change = (fn) => async (req) => { const r = await fn(req); push(); return r ?? { ok: true }; };
+  app.post('/api/cooks/:id/rest', change((req) => cooks.rest(req.params.id)));
+  app.post('/api/cooks/:id/resume', change((req) => cooks.resume(req.params.id)));
+  app.post('/api/cooks/:id/alerts', change((req) => cooks.addAlert(req.params.id, req.body)));
+  app.delete('/api/cooks/:id/alerts/:alert', change((req) => cooks.removeAlert(req.params.id, req.params.alert)));
+  app.post('/api/cooks/:id/share', change((req) => cooks.share(req.params.id, req.body?.on === true)));
+  app.get('/api/share/:token', async (req) => cooks.shared(req.params.token));
   app.delete('/api/cooks/:id', async (req, reply) => {
     await cooks.remove(req.params.id);
     push();
@@ -200,6 +210,7 @@ export async function createApp(cfg) {
 
   app.addHook('onClose', async () => {
     clearInterval(beat);
+    clearInterval(timers);
     clearTimeout(pending);
     for (const c of clients) c.end();
     cloud.closeAllConnections();

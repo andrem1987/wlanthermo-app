@@ -1,6 +1,6 @@
 import { html, useEffect, useMemo, useState } from '../vendor/preact.js';
 import { HistoryChart, useHistory } from './chart.js';
-import { EditChannel, EditCook, StartCook } from './cook.js';
+import { AddAlert, EditChannel, EditCook, RepeatCook, ShareCook, StartCook, alertText } from './cook.js';
 import { api, chime, clock, command, day, deg, duration, etaText, readable, toast, unlockAudio, useBusy } from './lib.js';
 import { toneOf } from './meats.js';
 import { Dial, Segments, Slot, Stepper } from './parts.js';
@@ -36,12 +36,12 @@ export function Grill({ state }) {
       const k = cookOf(c);
       const eta = k && etaText(k);
       return html`<li key=${c.number}><a class="probe" href=${`#/fuehler/${c.number}`}>
-        <${Dial} temp=${c.temp} target=${k?.target} start=${k?.startTemp} tone=${toneOf(k?.meat)} done=${Boolean(k?.reachedAt)} unit=${state.system.unit} />
+        <${Dial} temp=${c.temp} target=${k?.target} start=${k?.startTemp} pull=${k?.pull} tone=${toneOf(k?.meat)} done=${k?.phase === 'ready'} unit=${state.system.unit} />
         <span class="probe-text">
           <span class="probe-name"><i class="dot" style=${{ background: readable(c.color) }}></i>${k ? k.name : c.name}</span>
-          ${k ? html`<strong class=${k.reachedAt ? 'ready' : ''}>${eta.main}</strong><span>${eta.sub}</span><span>Ziel ${deg(k.target)}${k.doneness ? `, ${k.doneness}` : ''}</span>`
+          ${k ? html`<strong class=${`ph-${k.phase}`}>${eta.main}</strong><span>${eta.sub}</span><span>Ziel ${deg(k.target)}${k.doneness ? `, ${k.doneness}` : ''}</span>`
             : html`<span>Kein Garvorgang</span><span>Kanal ${c.number}</span>`}
-          ${outOfRange(c) && !k?.reachedAt && html`<span class="warn">${c.temp >= c.max ? `Über ${deg(c.max)}` : `Unter ${deg(c.min)}`}</span>`}
+          ${outOfRange(c) && (!k || k.phase === 'cook') && html`<span class="warn">${c.temp >= c.max ? `Über ${deg(c.max)}` : `Unter ${deg(c.min)}`}</span>`}
         </span></a></li>`;
     })}</ul>
     ${off.length > 0 && html`<section class="free"><h2>Nicht gesteckt</h2>
@@ -73,23 +73,34 @@ export function Probe({ state, number }) {
     toast('Garvorgang beendet');
     location.hash = `#/verlauf/${cook.id}`;
   });
+  const act = (what, msg) => run(async () => { await api('POST', `/cooks/${cook.id}/${what}`); toast(msg); });
+  const main = !cook ? null : cook.phase === 'pull' || (cook.phase === 'ready' && !cook.restAt && cook.restMin > 0)
+    ? html`<button class="btn" type="button" disabled=${busy} onClick=${() => act('rest', 'Ruhezeit läuft')}>Liegt jetzt zum Ruhen</button>`
+    : cook.phase === 'short' ? html`<button class="btn" type="button" disabled=${busy} onClick=${() => act('resume', 'Gart weiter bis zum Ziel')}>Zurück auf den Grill</button>` : null;
   return html`<section class="detail">
     <div class="detail-top">
-      <${Dial} large temp=${c.temp} target=${cook?.target ?? pm?.set} start=${cook?.startTemp} ambient=${amb?.temp ?? null} tone=${toneOf(cook?.meat)} done=${Boolean(cook?.reachedAt)} unit=${state.system.unit} />
-      ${cook && html`<p class=${`eta ${cook.reachedAt ? 'ready' : ''}`}><strong>${eta.main}</strong>${eta.sub}</p>`}
+      <${Dial} large temp=${c.temp} target=${cook?.target ?? pm?.set} pull=${cook?.pull} start=${cook?.startTemp} ambient=${amb?.temp ?? null} tone=${toneOf(cook?.meat)} done=${cook?.phase === 'ready'} unit=${state.system.unit} />
+      ${cook && html`<p class=${`eta ph-${cook.phase}`}><strong>${eta.main}</strong>${eta.sub}</p>`}
       ${c.temp === null && !cook && html`<p class="eta"><strong>Kein Fühler gesteckt</strong>Einstecken, dann erscheinen hier die Messwerte</p>`}
       ${pm && !cook && c.temp !== null && html`<p class="eta"><strong>Garraum</strong>Pitmaster regelt auf ${deg(pm.set)}</p>`}
       <div class="actions">
-        ${cook ? html`<button class="btn" type="button" onClick=${() => setSheet('cook')}>Ziel ändern</button>
+        ${main && html`<div class="action-main">${main}</div>`}
+        ${cook ? html`<button class=${`btn ${main ? 'btn-second' : ''}`} type="button" onClick=${() => setSheet('cook')}>Ziel ändern</button>
+            <button class="btn btn-second" type="button" onClick=${() => setSheet('share')}>Teilen</button>
             <button class="btn btn-second" type="button" disabled=${busy} onClick=${finish}>Beenden</button>`
           : c.temp !== null && html`<button class="btn" type="button" disabled=${!state.online} onClick=${() => setSheet('start')}>Garvorgang starten</button>`}
         <button class="btn btn-second" type="button" disabled=${!state.controllable} onClick=${() => setSheet('channel')}>Fühler einstellen</button>
       </div>
     </div>
-    <div>
+    <div class="detail-side">
+      ${cook && html`<section class="alerts"><header><h2>Hinweise</h2><button class="btn-text" type="button" onClick=${() => setSheet('alert')}>Hinzufügen</button></header>
+        ${!cook.alerts.length && html`<p class="hint">Lass dich zum Beispiel erinnern, das Fleisch einzusprühen oder Kohle nachzulegen.</p>`}
+        <ul>${cook.alerts.map((a) => html`<li key=${a.id}><span><b>${a.label || alertText(a)}</b>${a.label ? alertText(a) : ''}${a.firedAt && a.firedAt > cook.start ? `${a.label ? ', ' : ''}zuletzt ${clock(a.firedAt)}` : ''}</span>
+          <button type="button" class="btn-quiet" aria-label=${`Hinweis ${a.label || alertText(a)} entfernen`} onClick=${() => run(() => api('DELETE', `/cooks/${cook.id}/alerts/${a.id}`))}>Entfernen</button></li>`)}</ul></section>`}
       <dl class="facts">
         ${cook && html`<div><dt>Läuft seit</dt><dd>${duration(state.now - cook.start)}</dd></div>`}
         ${cook?.eta.perHour !== undefined && html`<div><dt>Anstieg</dt><dd>${deg(cook.eta.perHour, 1)} pro Std</dd></div>`}
+        ${cook?.carry > 0 && html`<div><dt>Vom Grill bei</dt><dd>${deg(cook.pull)}</dd></div>`}
         <div><dt>Alarmgrenzen</dt><dd>${deg(c.min)} bis ${deg(c.max)}</dd></div>
         <div><dt>Alarm</dt><dd>${['Aus', 'Push', 'Summer', 'Push und Summer'][c.alarm]}</dd></div>
       </dl>
@@ -99,6 +110,8 @@ export function Probe({ state, number }) {
     </div>
     ${sheet === 'start' && html`<${StartCook} state=${state} channel=${c} onClose=${() => setSheet(null)} />`}
     ${sheet === 'cook' && cook && html`<${EditCook} cook=${cook} unit=${state.system.unit} onClose=${() => setSheet(null)} />`}
+    ${sheet === 'alert' && cook && html`<${AddAlert} cook=${cook} unit=${state.system.unit} onClose=${() => setSheet(null)} />`}
+    ${sheet === 'share' && cook && html`<${ShareCook} cook=${cook} onClose=${() => setSheet(null)} />`}
     ${sheet === 'channel' && html`<${EditChannel} channel=${c} sensors=${state.info?.sensors ?? []} onClose=${() => setSheet(null)} />`}
   </section>`;
 }
@@ -187,6 +200,7 @@ export function CookDetail({ state, id }) {
 }
 function CookReport({ state, cook, setCook, busy, run }) {
   const [now] = useState(Date.now());
+  const [sheet, setSheet] = useState(null);
   const from = cook.start, to = cook.end ?? now;
   const h = useHistory(from, to, 0);
   const amb = cook.ambientChannel;
@@ -202,6 +216,7 @@ function CookReport({ state, cook, setCook, busy, run }) {
     <dl class="facts">
       <div><dt>Dauer</dt><dd>${duration(to - from)}</dd></div>
       <div><dt>Ziel ${deg(cook.target)}</dt><dd>${cook.reachedAt ? `nach ${duration(cook.reachedAt - cook.start)}` : 'nicht erreicht'}</dd></div>
+      ${cook.restAt && html`<div><dt>Geruht</dt><dd>${duration(to - cook.restAt)}</dd></div>`}
       <div><dt>Kern</dt><dd>${core ? `${deg(cook.startTemp ?? core.min)} auf ${deg(core.max)}` : '–'}</dd></div>
       ${pit && html`<div><dt>Garraum im Mittel</dt><dd>${deg(pit.avg)}</dd></div><div><dt>Garraum von bis</dt><dd>${deg(pit.min)} bis ${deg(pit.max)}</dd></div>`}
     </dl>
@@ -209,10 +224,14 @@ function CookReport({ state, cook, setCook, busy, run }) {
     ${h.data && html`<${HistoryChart} history=${h.data} from=${from} to=${to} colors=${colorMap(state)} target=${cook.target} />`}
     <label class="field">Notizen<textarea rows="4" maxlength="2000" placeholder="Holz, Rub, Ruhezeit, was beim nächsten Mal anders wird" onChange=${(e) => patch({ note: e.target.value }, 'Notiz gespeichert')}>${cook.note}</textarea></label>
     <div class="actions">
+      ${cook.end && html`<div class="action-main"><button class="btn" type="button" disabled=${!state.online} onClick=${() => setSheet('repeat')}>Nochmal garen</button></div>
+        <button class="btn btn-second" type="button" onClick=${() => setSheet('share')}>Teilen</button>`}
       <a class="btn btn-second" href=${`/api/history.csv?from=${from}&to=${to}`} download>Als CSV herunterladen</a>
       ${!cook.end && html`<button class="btn btn-second" type="button" disabled=${busy} onClick=${() => patch({ end: true }, 'Garvorgang beendet')}>Beenden</button>`}
       <button class="btn btn-danger" type="button" disabled=${busy} onClick=${remove}>Löschen</button>
-    </div></div>`;
+    </div>
+    ${sheet === 'repeat' && html`<${RepeatCook} state=${state} cook=${cook} onClose=${(done, ch) => { setSheet(null); if (done) location.hash = `#/fuehler/${ch.number}`; }} />`}
+    ${sheet === 'share' && html`<${ShareCook} cook=${cook} onClose=${() => { setSheet(null); patch({}); }} />`}</div>`;
 }
 
 // ---------- Gerät ----------

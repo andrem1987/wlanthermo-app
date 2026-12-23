@@ -28,20 +28,24 @@ export function loadAssets(root) {
   const hash = createHash('sha256');
   for (const name of [...files.keys()].sort()) hash.update(name).update('\0').update(files.get(name)).update('\0');
   const version = hash.digest('hex').slice(0, 10);
-  const index = files.get('index.html').toString().replaceAll('__VERSION__', version);
-  files.delete('index.html');
-  return { version, index, files };
+  const page = (name) => {
+    const html = files.get(name).toString().replaceAll('__VERSION__', version);
+    files.delete(name);
+    return html;
+  };
+  return { version, index: page('index.html'), share: page('share.html'), files };
 }
 
-export function serveAssets(app, { version, index, files }) {
-  const page = (_req, reply) => reply.header('cache-control', 'no-store').type(TYPES['.html']).send(index);
+export function serveAssets(app, { version, index, share, files }) {
+  const page = (html) => (_req, reply) => reply.header('cache-control', 'no-store').type(TYPES['.html']).send(html);
   const send = (reply, name, cache) => {
     const body = files.get(name);
     if (!body) return reply.code(404).header('cache-control', 'no-store').send({ error: 'Nicht gefunden' });
     return reply.header('cache-control', cache).type(TYPES[extname(name)] ?? 'application/octet-stream').send(body);
   };
-  app.get('/', page);
-  app.get('/index.html', page);
+  app.get('/', page(index));
+  app.get('/index.html', page(index));
+  app.get('/s/:token', page(share));
   // Eine noch offene alte Seite bekommt die aktuellen Dateien, darf sie aber nicht behalten.
   app.get('/v/:version/*', (req, reply) => send(reply, req.params['*'], req.params.version === version ? 'public, max-age=31536000, immutable' : 'no-store'));
   // Symbole und Manifest haben feste Adressen

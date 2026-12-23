@@ -9,9 +9,10 @@ const arc = (f) => {
 };
 
 /** Temperaturring. Der Kreis innen zeigt die Anschnittfarbe beim aktuellen Garpunkt. */
-export function Dial({ temp, target, start, ambient, tone, done, unit, large }) {
+export function Dial({ temp, target, pull, start, ambient, tone, done, unit, large }) {
   const from = Math.min(start ?? 0, temp ?? 0);
   const f = temp === null || !target ? 0 : done || temp >= target ? 1 : Math.min(1, Math.max(0, (temp - from) / (target - from || 1)));
+  const mark = pull && pull < target ? A0 + SWEEP * Math.min(1, Math.max(0, (pull - from) / (target - from || 1))) : null;
   const core = temp === null ? null : meatColor(tone, unit === 'F' ? (temp - 32) / 1.8 : temp);
   const label = `Kern ${deg(temp, 1)}${target ? `, Ziel ${deg(target)}` : ''}${ambient !== undefined && ambient !== null ? `, Garraum ${deg(ambient)}` : ''}`;
   return html`<div class=${`dial ${large ? 'dial-l' : ''} ${done ? 'is-done' : ''}`} role="img" aria-label=${label}>
@@ -19,6 +20,7 @@ export function Dial({ temp, target, start, ambient, tone, done, unit, large }) 
       <circle cx="100" cy="100" r="78" class="dial-disc" style=${core ? { fill: core } : null} />
       <path d=${arc(1)} class="dial-track" />
       ${f > 0.004 && html`<path d=${arc(f)} class="dial-fill" />`}
+      ${mark !== null && html`<line class="dial-mark" x1=${pt(mark, 83)[0]} y1=${pt(mark, 83)[1]} x2=${pt(mark, 98)[0]} y2=${pt(mark, 98)[1]} />`}
     </svg>
     <div class=${`dial-text ${core ? 'on-meat' : ''}`} aria-hidden="true">
       <span class=${`dial-temp ${temp >= 99.95 ? 'three' : ''}`}>${temp === null ? '–' : temp.toFixed(large ? 1 : 0).replace('.', ',')}${temp !== null && html`<i>°</i>`}</span>
@@ -60,7 +62,7 @@ export function Stepper({ label, value, min, max, onChange, unit = '°', steps =
     <button type="button" aria-label=${`${label} ${l} weniger`} onClick=${() => set(value - l)}>−${l}</button>
     <button type="button" aria-label=${`${label} ${s} weniger`} onClick=${() => set(value - s)}>−${s}</button>
     <label><input type="number" inputmode="decimal" aria-label=${label} value=${value} min=${min} max=${max}
-      onChange=${(e) => { const v = e.target.valueAsNumber; if (Number.isFinite(v)) set(v); e.target.value = Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : value; }} /><span>${unit}</span></label>
+      onChange=${(e) => { const v = e.target.valueAsNumber; if (Number.isFinite(v)) set(v); e.target.value = Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : value; }} /><span class=${unit === '°' ? '' : 'stepper-word'}>${unit.trim()}</span></label>
     <button type="button" aria-label=${`${label} ${s} mehr`} onClick=${() => set(value + s)}>+${s}</button>
     <button type="button" aria-label=${`${label} ${l} mehr`} onClick=${() => set(value + l)}>+${l}</button>
   </div>`;
