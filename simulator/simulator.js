@@ -15,10 +15,11 @@ export function startSimulator({ port = 8081, host = 'SIM-Thermo', password = ''
     id, channel: id + 1, pid: 1, value: 0, set: id ? 50 : 110, typ: id ? 'off' : 'auto', typ_last: 'auto',
     set_color: '#ff0000', value_color: '#000000',
   }));
+  const power = { soc: 82, charge: false };
   const r1 = (v) => Math.round(v * 10) / 10;
   const now = () => String(Math.floor(Date.now() / 1000));
   const data = () => ({
-    system: { time: now(), unit: 'C', soc: 82, charge: false, rssi: -58, online: 0 },
+    system: { time: now(), unit: 'C', soc: power.soc, charge: power.charge, rssi: -58, online: 0 },
     channel: channels.map((c) => ({ ...c, temp: r1(c.temp) })),
     pitmaster: { type: ['off', 'manual', 'auto'], pm: pm.map((p) => ({ ...p, value: Math.floor(p.value) })) },
   });
@@ -102,7 +103,7 @@ export function startSimulator({ port = 8081, host = 'SIM-Thermo', password = ''
   };
   const timers = [setInterval(pushCloud, 30_000), setInterval(() => tick(speed), 1000), setInterval(() => pub('data', data()), interval * 1000)];
   return {
-    channels, pm, tick, iot, pushCloud,
+    channels, pm, power, tick, iot, pushCloud,
     close: async () => { timers.forEach(clearInterval); server.closeAllConnections(); server.close(); await client?.endAsync(true); },
   };
 }

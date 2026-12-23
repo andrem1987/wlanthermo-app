@@ -14,7 +14,7 @@
 * { box-sizing: border-box; }
 /* Kein Zoomen: nur Scrollen als Geste zulassen */
 html { touch-action: pan-x pan-y; background: var(--bg); -webkit-text-size-adjust: 100%; }
-body { margin: 0; color: var(--text); font: 400 1rem/1.45 Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 1rem/1.45 Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent; }
 h1, h2, h3, p, dl, dd, ul { margin: 0; padding: 0; }
 ul { list-style: none; }
 h2 { font-size: 1.25rem; font-weight: 650; line-height: 1.25; }
@@ -26,11 +26,22 @@ button:disabled { opacity: .45; }
 .icon { width: 1.6rem; height: 1.6rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Rahmen */
-#app { max-width: 68rem; margin: 0 auto; padding: env(safe-area-inset-top) 1rem calc(5.5rem + env(safe-area-inset-bottom)); }
-.top { display: flex; align-items: center; gap: .25rem; min-height: 3.75rem; }
+#app { max-width: 68rem; margin: 0 auto; padding: 0 1rem calc(5.5rem + env(safe-area-inset-bottom)); }
+.top { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: .25rem; min-height: 3.75rem; margin: 0 -1rem; padding: env(safe-area-inset-top) 1rem 0; background: var(--bg); }
+/* iOS zeichnet unter der Statusleiste einen weichen Verlauf über die Seite. Dort darf kein Text stehen. */
+@supports (-webkit-touch-callout: none) { .top { padding-top: calc(env(safe-area-inset-top) + 1.15rem); padding-bottom: .35rem; } }
 .top h1 { font-size: 1.6rem; font-weight: 700; font-stretch: 92%; line-height: 1.2; min-width: 0; overflow-wrap: anywhere; }
 .back { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-left: -.75rem; }
-.battery { margin-left: auto; color: var(--muted); font-size: .9rem; white-space: nowrap; }
+.battery { flex: none; margin-left: auto; padding-right: .3rem; position: relative; }
+.battery::after { content: ''; position: absolute; right: 0; top: 50%; width: .2rem; height: .65rem; margin-top: -.325rem; border-radius: 0 .15rem .15rem 0; background: var(--muted); }
+.battery-case { display: block; position: relative; min-width: 3.5rem; height: 1.65rem; padding: 2px; border: 2px solid var(--muted); border-radius: .4rem; overflow: hidden; }
+.battery-case i { position: absolute; inset: 2px auto 2px 2px; max-width: calc(100% - 4px); border-radius: .15rem; background: var(--fill, var(--track)); transition: width .4s; }
+.battery-case > span { position: relative; display: flex; align-items: center; justify-content: center; gap: .2rem; height: 100%; padding: 0 .3rem; font-size: .85rem; font-weight: 650; line-height: 1; white-space: nowrap; }
+.battery svg { width: .6rem; height: .95rem; fill: currentColor; }
+.is-charging { --fill: #23834a; }
+.is-low { --fill: #a33a2b; }
+[data-theme='light'] .is-charging { --fill: #8fdcae; }
+[data-theme='light'] .is-low { --fill: #ffb3a6; }
 .tabs { position: fixed; inset: auto 0 0; z-index: 5; display: flex; justify-content: center; background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
 .tabs a { flex: 1; max-width: 9rem; display: grid; justify-items: center; gap: .1rem; padding: .55rem 0 .5rem; font-size: .8rem; text-decoration: none; color: var(--muted); }
 .tabs a[aria-current] { color: var(--ember-ink); font-weight: 600; }

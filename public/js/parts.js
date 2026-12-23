@@ -86,6 +86,15 @@ export function Stepper({ label, value, min, max, onChange, unit = '°', steps =
   </div>`;
 }
 
+/** Akkustand als Batterie: Füllung nach Ladung, beim Laden grün mit Blitz. */
+export function Battery({ soc, charging }) {
+  const v = Math.min(100, Math.max(0, Math.round(soc)));
+  const label = `Akku ${v} %${charging ? ', wird geladen' : v <= 20 ? ', bald leer' : ''}`;
+  return html`<span class=${`battery ${charging ? 'is-charging' : v <= 20 ? 'is-low' : ''}`} role="img" aria-label=${label} title=${label}>
+    <span class="battery-case" aria-hidden="true"><i style=${{ width: `${v}%` }}></i>
+      <span>${charging && html`<svg viewBox="0 0 10 16"><path d="M6 0 0 9h4l-1 7 7-10H5.5z" /></svg>`}${v} %</span></span></span>`;
+}
+
 const PATHS = {
   grill: 'M12 3v9M12 12l5-4M5.6 18.4a9 9 0 1 1 12.8 0',
   pit: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5',

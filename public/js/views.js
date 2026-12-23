@@ -298,7 +298,7 @@ export function DeviceView({ state }) {
     <section class="panel"><h2>${state.host || 'WLANThermo'}</h2>
       <dl class="facts facts-list">
         ${i && html`<div><dt>Modell</dt><dd>${i.model} ${i.hardware}</dd></div><div><dt>Firmware</dt><dd>${i.firmware}${i.update ? `, Update ${i.update} verfügbar` : ''}</dd></div>`}
-        ${s?.soc !== null && s?.soc !== undefined && html`<div><dt>Akku</dt><dd>${s.soc} %${s.charge ? ', lädt' : ''}</dd></div>`}
+        ${s?.soc !== null && s?.soc !== undefined && html`<div><dt>Akku</dt><dd>${s.soc} %${s.charge ? ', wird geladen' : ''}</dd></div>`}
         ${s?.rssi !== null && s?.rssi !== undefined && html`<div><dt>WLAN</dt><dd>${s.rssi} dBm</dd></div>`}
         <div><dt>Letzte Messwerte</dt><dd>${state.lastData ? clock(state.lastData) : 'noch keine'}</dd></div>
       </dl>

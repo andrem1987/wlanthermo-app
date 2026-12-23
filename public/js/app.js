@@ -1,6 +1,6 @@
 import { html, render, useEffect, useRef, useState } from '../vendor/preact.js';
 import { chime, clock, unlockAudio, useToast } from './lib.js';
-import { Icon } from './parts.js';
+import { Battery, Icon } from './parts.js';
 import { CookDetail, DeviceView, Grill, History, Pitmaster, Probe } from './views.js';
 
 const TABS = [['', 'grill', 'Grill'], ['pitmaster', 'pit', 'Pitmaster'], ['verlauf', 'verlauf', 'Verlauf'], ['geraet', 'geraet', 'Gerät']];
@@ -100,7 +100,7 @@ function App() {
     : state?.system && !state.online ? `WLANThermo nicht erreichbar. Letzte Werte von ${clock(state.lastData)}.` : null;
   return html`
     <header class="top">${parent && html`<a class="back" href=${parent} aria-label="Zurück"><svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></a>`}<h1>${title}</h1>
-      ${state?.system?.soc !== null && state?.system && html`<span class="battery">Akku ${state.system.soc} %</span>`}</header>
+      ${state?.system?.soc !== null && state?.system && html`<${Battery} soc=${state.system.soc} charging=${state.system.charge} />`}</header>
     ${stale && html`<div class="updatebar" role="status"><span>Neue Version verfügbar</span><button type="button" onClick=${() => location.reload()}>Aktualisieren</button></div>`}
     ${problem && html`<p class="problem" role="alert">${problem}</p>`}
     ${events.map((e) => html`<div key=${e.id} class=${`eventbar ev-${e.kind}`} role="alert"><a href=${`#/fuehler/${e.channel}`}>${e.text}<small>${clock(e.at)}</small></a><button type="button" onClick=${() => dismiss(e.id)}>Verstanden</button></div>`)}
