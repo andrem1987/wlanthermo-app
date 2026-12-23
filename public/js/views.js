@@ -3,23 +3,27 @@ import { HistoryChart, useHistory } from './chart.js';
 import { AddAlert, EditChannel, EditCook, RepeatCook, ShareCook, StartCook, alertText } from './cook.js';
 import { api, chime, clock, command, day, deg, duration, etaText, readable, toast, unlockAudio, useBusy } from './lib.js';
 import { toneOf } from './meats.js';
-import { Dial, Segments, Slot, Stepper } from './parts.js';
+import { Dial, PIT_TEXT, PitBar, PitDial, Segments, Slot, Stepper, pitState } from './parts.js';
 
 const HOUR = 3_600_000;
+const pitNames = (s) => Object.fromEntries(s.channels.filter((c) => c.pit).map((c) => [c.number, c.name]));
 const colorMap = (s) => Object.fromEntries(s.channels.map((c) => [c.number, c.color]));
 const outOfRange = (c) => c.alarm > 0 && c.temp !== null && (c.temp >= c.max || c.temp <= c.min);
 const MODES = { off: 'Aus', manual: 'Manuell', auto: 'Automatik' };
 
 // ---------- Übersicht ----------
+/** Garraumfühler und laufende Pitmaster oben auf der Startseite. */
 function PitStrip({ state }) {
-  const running = state.pitmasters.filter((p) => p.typ !== 'off');
-  return running.map((p) => {
-    const c = state.channels.find((x) => x.number === p.channel);
-    return html`<a key=${p.id} class="pitstrip" href="#/pitmaster">
-      <span class="pit-name">${c?.name ?? 'Garraum'}</span>
-      <span class="pit-temp">${deg(c?.temp ?? null)}</span>
-      <span class="pit-set">${p.typ === 'auto' ? `Soll ${deg(p.set)}` : 'Manuell'}</span>
-      <span class="pit-out"><span class="meter"><i style=${{ width: `${p.value}%` }}></i></span>${Math.round(p.value)} %</span>
+  const pmOf = (c) => state.pitmasters.find((p) => p.typ !== 'off' && p.channel === c.number);
+  return state.channels.filter((c) => (c.pit && c.temp !== null) || pmOf(c)).map((c) => {
+    const pm = pmOf(c);
+    const st = pitState(c);
+    return html`<a key=${c.number} class="pitstrip" style=${{ borderColor: readable(c.color) }} href=${c.pit ? `#/fuehler/${c.number}` : '#/pitmaster'}>
+      <span class="pit-name">${c.name}</span>
+      <span class="pit-temp">${deg(c.temp)}</span>
+      ${c.pit && c.temp !== null && html`<${PitBar} c=${c} /><span class="pit-set">Min ${deg(c.min)}, Max ${deg(c.max)}</span><span class=${`pit-word pit-${st}`}>${PIT_TEXT[st]}</span>`}
+      ${pm && html`<span class="pit-set">${pm.typ === 'auto' ? `Soll ${deg(pm.set)}` : 'Manuell'}</span>
+        <span class="pit-out"><span class="meter"><i style=${{ width: `${pm.value}%` }}></i></span>${Math.round(pm.value)} %</span>`}
     </a>`;
   });
 }
@@ -29,7 +33,7 @@ export function Grill({ state }) {
   const off = state.channels.filter((c) => c.temp === null);
   const pit = new Set(state.pitmasters.filter((p) => p.typ === 'auto').map((p) => p.channel));
   const cookOf = (c) => state.cooks.find((k) => k.channel === c.number);
-  const list = on.filter((c) => !pit.has(c.number) || cookOf(c)).sort((a, b) => Boolean(cookOf(b)) - Boolean(cookOf(a)) || a.number - b.number);
+  const list = on.filter((c) => (!pit.has(c.number) && !c.pit) || cookOf(c)).sort((a, b) => Boolean(cookOf(b)) - Boolean(cookOf(a)) || a.number - b.number);
   return html`<${PitStrip} state=${state} />
     ${!on.length && html`<div class="empty"><p>Kein Fühler gesteckt.</p><p>Sobald ein Fühler am WLANThermo Werte liefert, erscheint er hier.</p></div>`}
     <ul class="probes">${list.map((c) => {
@@ -79,17 +83,18 @@ export function Probe({ state, number }) {
     : cook.phase === 'short' ? html`<button class="btn" type="button" disabled=${busy} onClick=${() => act('resume', 'Gart weiter bis zum Ziel')}>Zurück auf den Grill</button>` : null;
   return html`<section class="detail">
     <div class="detail-top">
-      <${Dial} large temp=${c.temp} target=${cook?.target ?? pm?.set} pull=${cook?.pull} start=${cook?.startTemp} ambient=${amb?.temp ?? null} tone=${toneOf(cook?.meat)} done=${cook?.phase === 'ready'} unit=${state.system.unit} />
+      ${c.pit ? html`<${PitDial} c=${c} />` : html`<${Dial} large temp=${c.temp} target=${cook?.target ?? pm?.set} pull=${cook?.pull} start=${cook?.startTemp} ambient=${amb?.temp ?? null} tone=${toneOf(cook?.meat)} done=${cook?.phase === 'ready'} unit=${state.system.unit} />`}
+      ${c.pit && c.temp !== null && html`<p class=${`eta pit-${pitState(c)}`}><strong>${PIT_TEXT[pitState(c)]}</strong>${pm ? `Pitmaster regelt auf ${deg(pm.set)}` : 'Garraum'}</p>`}
       ${cook && html`<p class=${`eta ph-${cook.phase}`}><strong>${eta.main}</strong>${eta.sub}</p>`}
       ${c.temp === null && !cook && html`<p class="eta"><strong>Kein Fühler gesteckt</strong>Einstecken, dann erscheinen hier die Messwerte</p>`}
-      ${pm && !cook && c.temp !== null && html`<p class="eta"><strong>Garraum</strong>Pitmaster regelt auf ${deg(pm.set)}</p>`}
+      ${pm && !cook && !c.pit && c.temp !== null && html`<p class="eta"><strong>Garraum</strong>Pitmaster regelt auf ${deg(pm.set)}</p>`}
       <div class="actions">
         ${main && html`<div class="action-main">${main}</div>`}
         ${cook ? html`<button class=${`btn ${main ? 'btn-second' : ''}`} type="button" onClick=${() => setSheet('cook')}>Ziel ändern</button>
             <button class="btn btn-second" type="button" onClick=${() => setSheet('share')}>Teilen</button>
             <button class="btn btn-second" type="button" disabled=${busy} onClick=${finish}>Beenden</button>`
-          : c.temp !== null && html`<button class="btn" type="button" disabled=${!state.online} onClick=${() => setSheet('start')}>Garvorgang starten</button>`}
-        <button class="btn btn-second" type="button" disabled=${!state.controllable} onClick=${() => setSheet('channel')}>Fühler einstellen</button>
+          : c.temp !== null && !c.pit && html`<button class="btn" type="button" disabled=${!state.online} onClick=${() => setSheet('start')}>Garvorgang starten</button>`}
+        <button class=${`btn ${c.pit ? '' : 'btn-second'}`} type="button" onClick=${() => setSheet('channel')}>${c.pit ? 'Name, Min und Max ändern' : 'Fühler einstellen'}</button>
       </div>
     </div>
     <div class="detail-side">
@@ -104,15 +109,15 @@ export function Probe({ state, number }) {
         <div><dt>Alarmgrenzen</dt><dd>${deg(c.min)} bis ${deg(c.max)}</dd></div>
         <div><dt>Alarm</dt><dd>${['Aus', 'Push', 'Summer', 'Push und Summer'][c.alarm]}</dd></div>
       </dl>
-      ${hist.data && html`<${HistoryChart} history=${hist.data} from=${from} to=${to} colors=${colorMap(state)} compact target=${cook?.target}
-        only=${[`t${number}`, ...(amb ? [`t${amb.number}`] : []), ...(pm ? [`set${pm.id}`] : [])]} />`}
+      ${hist.data && html`<${HistoryChart} history=${hist.data} from=${from} to=${to} colors=${colorMap(state)} names=${pitNames(state)} compact target=${cook?.target}
+        band=${c.pit ? [c.min, c.max] : null} only=${[`t${number}`, ...(amb ? [`t${amb.number}`] : []), ...(pm ? [`set${pm.id}`] : [])]} />`}
       ${hist.error && html`<p class="empty">${hist.error}</p>`}
     </div>
     ${sheet === 'start' && html`<${StartCook} state=${state} channel=${c} onClose=${() => setSheet(null)} />`}
-    ${sheet === 'cook' && cook && html`<${EditCook} cook=${cook} unit=${state.system.unit} onClose=${() => setSheet(null)} />`}
+    ${sheet === 'cook' && cook && html`<${EditCook} state=${state} cook=${cook} unit=${state.system.unit} onClose=${() => setSheet(null)} />`}
     ${sheet === 'alert' && cook && html`<${AddAlert} cook=${cook} unit=${state.system.unit} onClose=${() => setSheet(null)} />`}
     ${sheet === 'share' && cook && html`<${ShareCook} cook=${cook} onClose=${() => setSheet(null)} />`}
-    ${sheet === 'channel' && html`<${EditChannel} channel=${c} sensors=${state.info?.sensors ?? []} onClose=${() => setSheet(null)} />`}
+    ${sheet === 'channel' && html`<${EditChannel} channel=${c} unit=${state.system.unit} busyCook=${Boolean(cook)} sensors=${state.info?.sensors ?? []} onClose=${() => setSheet(null)} />`}
   </section>`;
 }
 
@@ -174,7 +179,7 @@ export function History({ state }) {
     <section>
       <${Segments} label="Zeitraum" value=${hours} options=${RANGES} onChange=${setHours} />
       ${h.error && html`<p class="empty">${h.error}</p>`}
-      ${h.data ? html`<${HistoryChart} history=${h.data} from=${from} to=${to} colors=${colorMap(state)} />` : h.loading && html`<p class="empty">Verlauf wird geladen …</p>`}
+      ${h.data ? html`<${HistoryChart} history=${h.data} from=${from} to=${to} colors=${colorMap(state)} names=${pitNames(state)} />` : h.loading && html`<p class="empty">Verlauf wird geladen …</p>`}
       ${h.data?.time.length > 0 && html`<p><a class="link" href=${`/api/history.csv?from=${from}`} download>Zeitraum als CSV herunterladen</a></p>`}
     </section>
     <section><h2>Garvorgänge</h2>
@@ -221,7 +226,7 @@ function CookReport({ state, cook, setCook, busy, run }) {
       ${pit && html`<div><dt>Garraum im Mittel</dt><dd>${deg(pit.avg)}</dd></div><div><dt>Garraum von bis</dt><dd>${deg(pit.min)} bis ${deg(pit.max)}</dd></div>`}
     </dl>
     ${h.error && html`<p class="empty">${h.error}</p>`}
-    ${h.data && html`<${HistoryChart} history=${h.data} from=${from} to=${to} colors=${colorMap(state)} target=${cook.target} />`}
+    ${h.data && html`<${HistoryChart} history=${h.data} from=${from} to=${to} colors=${colorMap(state)} names=${pitNames(state)} target=${cook.target} />`}
     <label class="field">Notizen<textarea rows="4" maxlength="2000" placeholder="Holz, Rub, Ruhezeit, was beim nächsten Mal anders wird" onChange=${(e) => patch({ note: e.target.value }, 'Notiz gespeichert')}>${cook.note}</textarea></label>
     <div class="actions">
       ${cook.end && html`<div class="action-main"><button class="btn" type="button" disabled=${!state.online} onClick=${() => setSheet('repeat')}>Nochmal garen</button></div>

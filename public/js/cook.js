@@ -3,6 +3,19 @@ import { api, command, deg, toast, toUnit, toUnitDiff, useBusy } from './lib.js'
 import { MEATS } from './meats.js';
 import { Segments, Sheet, Stepper } from './parts.js';
 
+const candidates = (state, channel) => state.channels.filter((c) => c.temp !== null && c.number !== channel).sort((a, b) => Boolean(b.pit) - Boolean(a.pit) || a.number - b.number);
+function defaultAmbient(state, channel) {
+  const list = candidates(state, channel);
+  const pm = state.pitmasters.find((p) => p.typ === 'auto') ?? state.pitmasters[0];
+  const own = list.find((c) => c.number === pm?.channel);
+  const pits = list.filter((c) => c.pit);
+  return (pits.length ? (own?.pit ? own : pits[0]) : own)?.number ?? 0;
+}
+function AmbientField({ state, channel, value, onChange }) {
+  return html`<label class="field">Garraumfühler für die Restzeit<select value=${value} onChange=${(e) => onChange(Number(e.target.value))}>
+    <option value=${0}>Keiner</option>${candidates(state, channel).map((c) => html`<option key=${c.number} value=${c.number}>${c.name}</option>`)}</select></label>`;
+}
+
 function Resting({ target, carry, setCarry, restMin, setRestMin }) {
   return html`<h3>Früher vom Grill nehmen</h3>
     <${Stepper} label="Nachgaren" value=${carry} min=${0} max=${20} steps=${[1, 5]} onChange=${setCarry} />
@@ -22,9 +35,7 @@ export function StartCook({ state, channel, preset, onClose }) {
   const [restMin, setRestMin] = useState(preset?.restMin ?? 0);
   const [early, setEarly] = useState(!preset || (preset.alerts ?? []).some((a) => a.type === 'before' && a.value === 5));
   const [alarm, setAlarm] = useState(true);
-  const others = state.channels.filter((c) => c.temp !== null && c.number !== channel.number);
-  const pit = state.pitmasters[0]?.channel;
-  const [ambient, setAmbient] = useState(others.some((c) => c.number === pit) ? pit : '');
+  const [ambient, setAmbient] = useState(defaultAmbient(state, channel.number));
   const [busy, run] = useBusy();
 
   const pickLevel = (l) => { setLevel(l); setTarget(toUnit(l.temp, unit)); };
@@ -42,7 +53,7 @@ export function StartCook({ state, channel, preset, onClose }) {
     await api('POST', '/cooks', {
       channel: channel.number, target, name: name || channel.name, meat: meat.name,
       carry, restMin, alerts,
-      doneness: level ? (toUnit(level.temp, unit) === target ? level.name : '') : preset?.target === target ? preset.doneness : '', ambientChannel: ambient || null,
+      doneness: level ? (toUnit(level.temp, unit) === target ? level.name : '') : preset?.target === target ? preset.doneness : '', ambientChannel: ambient,
     });
     if (alarm) {
       const patch = { max: pull, alarm: channel.alarm || 3 };
@@ -68,8 +79,7 @@ export function StartCook({ state, channel, preset, onClose }) {
       ${meat.tone !== 'none' && target < raw && html`<p class="hint">Unter ${raw}° im Kern bleiben Keime möglich. Für Schwangere, kleine Kinder und Ältere besser durchgaren.</p>`}
       <${Resting} ...${{ target, carry, setCarry, restMin, setRestMin }} />
       <label class="field">Name<input value=${name} maxlength="60" placeholder=${channel.name} onInput=${(e) => setName(e.target.value)} /></label>
-      <label class="field">Garraumfühler für die Restzeit<select value=${ambient} onChange=${(e) => setAmbient(Number(e.target.value) || '')}>
-        <option value="">Keiner</option>${others.map((c) => html`<option key=${c.number} value=${c.number}>${c.name}</option>`)}</select></label>
+      <${AmbientField} ...${{ state, channel: channel.number, value: ambient, onChange: setAmbient }} />
       <label class="check"><input type="checkbox" checked=${early} onChange=${(e) => setEarly(e.target.checked)} /><span>5 Minuten vorher Bescheid geben</span></label>
       <label class="check"><input type="checkbox" checked=${alarm} onChange=${(e) => setAlarm(e.target.checked)} />
         <span>Alarm am WLANThermo setzen<small>Stellt die Obergrenze von ${channel.name} auf ${deg(pull)}. Das Gerät meldet sich dann auch ohne diese App.</small></span></label>
@@ -77,7 +87,8 @@ export function StartCook({ state, channel, preset, onClose }) {
   </${Sheet}>`;
 }
 
-export function EditCook({ cook, unit, onClose }) {
+export function EditCook({ state, cook, unit, onClose }) {
+  const [ambient, setAmbient] = useState(cook.ambient?.number ?? 0);
   const [target, setTarget] = useState(cook.target);
   const [carry, setCarry] = useState(cook.carry);
   const [restMin, setRestMin] = useState(cook.restMin ?? 0);
@@ -86,7 +97,7 @@ export function EditCook({ cook, unit, onClose }) {
   const [busy, run] = useBusy();
   const save = () => run(async () => {
     await api('PATCH', `/cooks/${cook.id}`, {
-      name, ...(restMin !== (cook.restMin ?? 0) ? { restMin } : {}), ...(target !== cook.target ? { target, doneness: '' } : {}), ...(carry !== cook.carry ? { carry } : {}),
+      name, ...(ambient !== (cook.ambient?.number ?? 0) ? { ambientChannel: ambient } : {}), ...(restMin !== (cook.restMin ?? 0) ? { restMin } : {}), ...(target !== cook.target ? { target, doneness: '' } : {}), ...(carry !== cook.carry ? { carry } : {}),
     });
     if (alarm && target - carry !== cook.pull) await command(`/channels/${cook.channel}`, { max: target - carry }, 'Ziel und Alarm geändert');
     else toast('Gespeichert');
@@ -96,32 +107,58 @@ export function EditCook({ cook, unit, onClose }) {
     <h3>Zieltemperatur im Kern</h3>
     <${Stepper} label="Zieltemperatur" value=${target} min=${20} max=${unit === 'F' ? 300 : 150} onChange=${setTarget} />
     <${Resting} ...${{ target, carry, setCarry, restMin, setRestMin }} />
+    <${AmbientField} ...${{ state, channel: cook.channel, value: ambient, onChange: setAmbient }} />
     <label class="field">Name<input value=${name} maxlength="60" onInput=${(e) => setName(e.target.value)} /></label>
     <label class="check"><input type="checkbox" checked=${alarm} onChange=${(e) => setAlarm(e.target.checked)} /><span>Obergrenze am WLANThermo mitändern</span></label>
     <button class="btn" type="button" disabled=${busy} onClick=${save}>${busy ? 'Wird gespeichert …' : 'Speichern'}</button>
   </${Sheet}>`;
 }
 
-export function EditChannel({ channel, sensors, onClose }) {
+export function EditChannel({ channel, sensors, unit, busyCook, onClose }) {
   const [f, setF] = useState({ name: channel.name, min: channel.min, max: channel.max, alarm: channel.alarm, color: channel.color.toLowerCase(), typ: channel.typ });
+  const [pit, setPit] = useState(Boolean(channel.pit));
+  const [notify, setNotify] = useState(channel.pit?.notify ?? true);
   const set = (k, v) => setF((o) => ({ ...o, [k]: v }));
   const [busy, run] = useBusy();
-  const changed = Object.fromEntries(Object.entries(f).filter(([k, v]) => v !== (k === 'color' ? channel.color.toLowerCase() : channel[k])));
-  const save = () => run(async () => { await command(`/channels/${channel.number}`, changed, 'Fühler gespeichert'); onClose(); });
+  const togglePit = (on) => {
+    setPit(on);
+    // Werkseinstellung (10 bis 35°) passt für keinen Garraum: sinnvollen Bereich vorschlagen.
+    if (on && !channel.pit && f.max <= toUnit(60, unit)) setF((o) => ({ ...o, min: toUnit(100, unit), max: toUnit(130, unit) }));
+    if (!on && [...f.name].length > 10) set('name', channel.deviceName);
+  };
+  const name = f.name.trim();
+  const orig = { ...channel, name: channel.deviceName, color: channel.color.toLowerCase() };
+  const device = Object.fromEntries(Object.entries(f).filter(([k, v]) => k !== 'name' && v !== orig[k]));
+  // Das Gerät kann nur 10 einfache Zeichen, längere Garraum-Namen bleiben in der App.
+  const fits = name && [...name].length <= 10 && /^[\x20-\xff]*$/.test(name);
+  if (name !== orig.name && (fits || !pit)) device.name = name;
+  const app = pit ? !channel.pit || name !== channel.name || notify !== channel.pit.notify : Boolean(channel.pit);
+  const save = () => run(async () => {
+    if (Object.keys(device).length) await command(`/channels/${channel.number}`, device, 'Fühler gespeichert');
+    if (app) await api('PUT', `/pits/${channel.number}`, pit ? { pit, name, notify } : { pit });
+    if (!Object.keys(device).length) toast('Fühler gespeichert');
+    onClose();
+  });
   const flag = (bit) => (e) => set('alarm', e.target.checked ? f.alarm | bit : f.alarm & ~bit);
   return html`<${Sheet} title=${`Kanal ${channel.number} einstellen`} onClose=${onClose}>
-    <label class="field">Name, höchstens 10 Zeichen<input value=${f.name} maxlength="10" onInput=${(e) => set('name', e.target.value)} /></label>
-    <h3>Obergrenze</h3>
-    <${Stepper} label="Obergrenze" value=${f.max} min=${-30} max=${500} onChange=${(v) => set('max', v)} />
-    <h3>Untergrenze</h3>
-    <${Stepper} label="Untergrenze" value=${f.min} min=${-30} max=${500} onChange=${(v) => set('min', v)} />
-    <h3>Alarm beim Verlassen der Grenzen</h3>
+    <label class="check"><input type="checkbox" checked=${pit} disabled=${busyCook} onChange=${(e) => togglePit(e.target.checked)} />
+      <span>Misst den Garraum<small>${busyCook ? 'Geht erst, wenn der Garvorgang auf diesem Fühler beendet ist.' : 'Steht dann oben auf der Startseite. Du kannst mehrere Garraumfühler haben.'}</small></span></label>
+    <label class="field">${pit ? 'Name, frei wählbar' : 'Name, höchstens 10 Zeichen'}<input value=${f.name} maxlength=${pit ? 30 : 10} placeholder=${pit ? 'z. B. Smoker links oben' : ''} onInput=${(e) => set('name', e.target.value)} /></label>
+    ${pit && name && !fits && html`<p class="hint">Am WLANThermo selbst bleibt „${channel.deviceName}“ stehen, dort passen nur 10 einfache Zeichen.</p>`}
+    <h3>${pit ? 'Max' : 'Obergrenze'}</h3>
+    <${Stepper} label=${pit ? 'Max' : 'Obergrenze'} value=${f.max} min=${-30} max=${500} onChange=${(v) => set('max', v)} />
+    <h3>${pit ? 'Min' : 'Untergrenze'}</h3>
+    <${Stepper} label=${pit ? 'Min' : 'Untergrenze'} value=${f.min} min=${-30} max=${500} onChange=${(v) => set('min', v)} />
+    <h3>Meldung beim Verlassen der Grenzen</h3>
+    ${pit && html`<label class="check"><input type="checkbox" checked=${notify} onChange=${(e) => setNotify(e.target.checked)} />
+      <span>In dieser App<small>Erst nach dem Anheizen und wenn es länger als eine Minute dauert.</small></span></label>`}
     <label class="check"><input type="checkbox" checked=${Boolean(f.alarm & 1)} onChange=${flag(1)} /><span>Push über das WLANThermo</span></label>
     <label class="check"><input type="checkbox" checked=${Boolean(f.alarm & 2)} onChange=${flag(2)} /><span>Summer am Gerät</span></label>
+    ${pit && f.alarm > 0 && html`<p class="hint">Push und Summer melden sich auch schon beim Anheizen, solange es kälter als Min ist.</p>`}
     ${!channel.fixed && sensors.length > 0 && html`<label class="field">Fühlertyp<select value=${f.typ} onChange=${(e) => set('typ', Number(e.target.value))}>
       ${sensors.filter((s) => !s.fixed).map((s) => html`<option key=${s.type} value=${s.type}>${s.name}</option>`)}</select></label>`}
     <label class="field field-color">Farbe<input type="color" value=${f.color} onInput=${(e) => set('color', e.target.value)} /></label>
-    <button class="btn" type="button" disabled=${busy || !Object.keys(changed).length} onClick=${save}>${busy ? 'Wird gesendet …' : 'Speichern'}</button>
+    <button class="btn" type="button" disabled=${busy || !name || (!app && !Object.keys(device).length)} onClick=${save}>${busy ? 'Wird gesendet …' : 'Speichern'}</button>
   </${Sheet}>`;
 }
 
@@ -185,7 +222,7 @@ export function ShareCook({ cook, onClose }) {
 export function RepeatCook({ state, cook, onClose }) {
   const [channel, setChannel] = useState(null);
   if (channel) return html`<${StartCook} state=${state} channel=${channel} preset=${cook} onClose=${(done) => onClose(done, channel)} />`;
-  const free = state.channels.filter((c) => c.temp !== null && !state.cooks.some((k) => k.channel === c.number) && !state.pitmasters.some((p) => p.typ === 'auto' && p.channel === c.number));
+  const free = state.channels.filter((c) => c.temp !== null && !c.pit && !state.cooks.some((k) => k.channel === c.number) && !state.pitmasters.some((p) => p.typ === 'auto' && p.channel === c.number));
   return html`<${Sheet} title=${`${cook.name} nochmal garen`} onClose=${() => channel || onClose()}>
     <h3>In welchem Fühler steckt es?</h3>
     ${free.length ? html`<div class="choices">${free.map((c) => html`<button key=${c.number} type="button" onClick=${() => setChannel(c)}>${c.name} <b>${deg(c.temp)}</b></button>`)}</div>`

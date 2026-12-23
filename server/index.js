@@ -9,6 +9,7 @@ import { createCloudServer, newToken } from './cloud.js';
 import { Cooks } from './cooks.js';
 import { Device } from './device.js';
 import { Influx } from './influx.js';
+import { Pits } from './pits.js';
 import { dropPrivileges } from './privileges.js';
 import { InputError } from './protocol.js';
 import { Store } from './store.js';
@@ -21,8 +22,9 @@ export async function createApp(cfg) {
   const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' }, logController: new Fastify.LogController({ disableRequestLogging: true }), forceCloseConnections: true });
   const store = await new Store(cfg.dataDir).load();
   const device = new Device(cfg, app.log);
+  const pits = new Pits(store);
   const influx = new Influx(cfg.influx, app.log);
-  const cooks = new Cooks(store, device);
+  const cooks = new Cooks(store, device, pits);
   const clients = new Set();
   const assets = loadAssets(root);
 
@@ -44,7 +46,7 @@ export async function createApp(cfg) {
     host: device.host,
     info: device.info,
     system: device.data?.system ?? null,
-    channels: device.data?.channels ?? [],
+    channels: pits.decorate(device.data?.channels ?? []),
     pitmasters: device.data?.pitmasters ?? [],
     cooks: cooks.view(),
     events: cooks.recentEvents(),
@@ -114,6 +116,15 @@ export async function createApp(cfg) {
     const r = await device.setChannel(Number(req.params.n), req.body ?? {}, store.data.settings.transport);
     push();
     return r;
+  });
+  app.put('/api/pits/:n', async (req) => {
+    const n = Number(req.params.n);
+    if (!device.data?.channels.some((c) => c.number === n)) throw new InputError('Kanal nicht vorhanden', 404);
+    if (req.body?.pit !== false && cooks.active.some((c) => c.channel === n)) throw new InputError('Auf diesem Fühler läuft ein Garvorgang. Beende ihn zuerst', 409);
+    if (req.body?.pit === false) await pits.remove(n);
+    else await pits.set(n, req.body ?? {});
+    push();
+    return { ok: true };
   });
   app.post('/api/pitmasters/:id', async (req) => {
     const r = await device.setPitmaster(Number(req.params.id), req.body ?? {}, store.data.settings.transport);
@@ -194,7 +205,7 @@ export async function createApp(cfg) {
     const h = await history(req.query);
     const label = (k) => {
       const m = k.match(/^(t|set|out)(\d+)$/);
-      if (m[1] === 't') return h.names[m[2]] ?? `Kanal ${m[2]}`;
+      if (m[1] === 't') return pits.all[m[2]]?.name || h.names[m[2]] || `Kanal ${m[2]}`;
       return `Pitmaster ${Number(m[2]) + 1} ${m[1] === 'set' ? 'Soll' : 'Leistung %'}`;
     };
     // Führende Formelzeichen entschärfen, damit Tabellenprogramme nichts ausführen.

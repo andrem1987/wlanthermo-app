@@ -37,6 +37,12 @@ Meldungen erscheinen und klingen nur bei geöffneter App. Bei gesperrtem Handy m
 
 Geteilte Links (`/s/...`) und die Dateien der Oberfläche sind auch bei gesetztem `APP_PASSWORD` ohne Anmeldung lesbar, alles andere nicht.
 
+## Garraumfühler
+
+Kanal öffnen, „Fühler einstellen“, „Misst den Garraum“. Beliebig viele Kanäle sind möglich, jeder mit freiem Namen (bis 30 Zeichen), Min und Max. Sie stehen oben auf der Startseite und sind bei Garvorgängen für die Restzeit wählbar.
+
+Min und Max sind die Kanalgrenzen des WLANThermo. Die App meldet sich erst, wenn der Garraum einmal im Bereich war und ihn länger als eine Minute verlässt.
+
 ## Verbindung zum WLANThermo
 
 | Weg | Liest | Steuert | Einstellung |

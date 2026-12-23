@@ -41,7 +41,7 @@ function withGaps(h) {
   return { time, col };
 }
 
-function Plot({ time, from, to, lines, height, max, unit, onCursor, target }) {
+function Plot({ time, from, to, lines, height, max, unit, onCursor, target, band }) {
   const ref = useRef();
   useEffect(() => {
     const el = ref.current;
@@ -72,6 +72,11 @@ function Plot({ time, from, to, lines, height, max, unit, onCursor, target }) {
       hooks: {
         setCursor: [(p) => onCursor?.(p.cursor.idx ?? null)],
         draw: [(p) => {
+          if (band) {
+            const c = p.ctx, [lo, hi] = band.map((v) => p.valToPos(v, 'y', true));
+            const top = Math.max(hi, p.bbox.top), bottom = Math.min(lo, p.bbox.top + p.bbox.height);
+            if (bottom > top) { c.save(); c.globalAlpha = 0.13; c.fillStyle = css('--ready'); c.fillRect(p.bbox.left, top, p.bbox.width, bottom - top); c.restore(); }
+          }
           if (!target) return;
           const y = p.valToPos(target, 'y', true), c = p.ctx;
           c.save(); c.strokeStyle = css('--ember-ink'); c.lineWidth = devicePixelRatio; c.setLineDash([4 * devicePixelRatio, 4 * devicePixelRatio]);
@@ -90,12 +95,12 @@ function Plot({ time, from, to, lines, height, max, unit, onCursor, target }) {
     const ro = new ResizeObserver(() => u.setSize({ width: el.clientWidth, height }));
     ro.observe(el);
     return () => { ro.disconnect(); u.destroy(); };
-  }, [time, from, to, lines, height]);
+  }, [time, from, to, lines, height, target, band?.join()]);
   return html`<div class="plot" ref=${ref}></div>`;
 }
 
 /** Temperaturen in einem Diagramm, Pitmaster-Leistung getrennt darunter (eigene Einheit). */
-export function HistoryChart({ history, from, to, colors, only, target, compact }) {
+export function HistoryChart({ history, from, to, colors, names = {}, only, target, band, compact }) {
   const [off, setOff] = useState(() => new Set());
   const [cursor, setCursor] = useState(null);
   const theme = document.documentElement.dataset.theme;
@@ -105,12 +110,12 @@ export function HistoryChart({ history, from, to, colors, only, target, compact 
     const temps = [], outs = [];
     for (const k of Object.keys(history.series).filter(keep)) {
       const id = k.replace(/\D/g, '');
-      if (k[0] === 't') temps.push({ key: k, order: Number(id), name: history.names[id] ?? `Kanal ${id}`, color: readable(colors[id] ?? '#5587A2'), values: g.col(k) });
+      if (k[0] === 't') temps.push({ key: k, order: Number(id), name: names[id] ?? history.names[id] ?? `Kanal ${id}`, color: readable(colors[id] ?? '#5587A2'), values: g.col(k) });
       if (k.startsWith('set')) temps.push({ key: k, order: 90 + Number(id), name: id === '0' ? 'Soll' : `Soll ${Number(id) + 1}`, color: css('--muted'), dash: [5, 5], values: g.col(k) });
       if (k.startsWith('out')) outs.push({ key: k, name: `Leistung${id === '0' ? '' : ` ${Number(id) + 1}`}`, color: css('--ember-ink'), dash: id === '0' ? undefined : [5, 5], values: g.col(k) });
     }
     return { time: g.time, temps: temps.sort((a, b) => a.order - b.order), outs };
-  }, [history, theme, only?.join()]);
+  }, [history, theme, only?.join(), JSON.stringify(names)]);
   const shown = useMemo(() => temps.filter((l) => !off.has(l.key)), [temps, off]);
   if (!time.length || !temps.length) return html`<p class="empty">Für diesen Zeitraum gibt es keine Messwerte.</p>`;
   const at = (l) => {
@@ -125,7 +130,7 @@ export function HistoryChart({ history, from, to, colors, only, target, compact 
       ? new Date(time[cursor]).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : 'Letzte Werte'}</p>
     <ul class="legend">${temps.map((l) => html`<li key=${l.key}><button type="button" aria-pressed=${!off.has(l.key)} onClick=${() => toggle(l.key)}>
       <span class=${l.dash ? 'key dashed' : 'key'} style=${{ '--c': l.color }}></span><span class="legend-name">${l.name}</span><b>${show(at(l), '°')}</b></button></li>`)}</ul>
-    <${Plot} time=${time} from=${from} to=${to} lines=${shown} height=${compact ? 190 : 270} unit="°" onCursor=${setCursor} target=${target} />
+    <${Plot} time=${time} from=${from} to=${to} lines=${shown} height=${compact ? 190 : 270} unit="°" onCursor=${setCursor} target=${target} band=${band} />
     ${!compact && outs.length > 0 && html`<h3 class="chart-sub">Pitmaster-Leistung${outs.map((l) => html` <b>${show(at(l), '%')}</b>`)}</h3>
       <${Plot} time=${time} from=${from} to=${to} lines=${outs} height=${110} max=${100} unit="%" onCursor=${setCursor} />`}
   </div>`;

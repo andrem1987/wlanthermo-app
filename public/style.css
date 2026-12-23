@@ -44,7 +44,7 @@ button:disabled { opacity: .45; }
 .eventbar small { display: block; font-weight: 400; }
 .ev-ready { background: var(--ready); color: #0b2415; }
 .ev-pull { background: var(--ember); color: var(--on-ember); }
-.ev-short { background: var(--bad-bg); }
+.ev-short, .ev-pit { background: var(--bad-bg); }
 [data-theme='light'] .ev-ready { color: #fff; }
 .eventbar button, .updatebar button { background: none; border: 1.5px solid currentColor; border-radius: .4rem; min-height: 2.75rem; padding: 0 .9rem; }
 .toast { position: fixed; z-index: 20; left: 1rem; right: 1rem; bottom: calc(5.25rem + env(safe-area-inset-bottom)); max-width: 30rem; margin: auto; padding: .85rem 1rem; border-radius: .5rem; background: var(--text); color: var(--bg); }
@@ -58,6 +58,19 @@ button:disabled { opacity: .45; }
 .pit-temp { font-size: 1.75rem; font-weight: 700; font-stretch: 85%; line-height: 1.1; text-align: right; }
 .pit-set, .pit-out { color: var(--muted); font-size: .9rem; }
 .pit-out { display: flex; align-items: center; gap: .5rem; }
+.pit-word { font-size: .9rem; font-weight: 600; text-align: right; }
+.pit-in { color: var(--ready); }
+.pit-hot, .pit-cold { color: var(--bad); }
+.eta.pit-in, .eta.pit-hot, .eta.pit-cold { color: var(--muted); }
+.eta.pit-in strong { color: var(--ready); }
+.eta.pit-hot strong, .eta.pit-cold strong { color: var(--bad); }
+.pitbar { grid-column: 1 / -1; position: relative; height: .5rem; margin: .45rem 0 .3rem; border-radius: 1rem; background: var(--track); }
+.pitbar .band { position: absolute; inset: 0 25%; background: var(--ready); opacity: .6; }
+.pitbar .pos { position: absolute; top: -.25rem; width: .35rem; height: 1rem; margin-left: -.175rem; border-radius: 1rem; background: var(--text); box-shadow: 0 0 0 2px var(--panel); transition: left .4s; }
+.pitbar .pos.pit-hot, .pitbar .pos.pit-cold { background: var(--bad); }
+.dial-band { fill: none; stroke: var(--ready); stroke-width: 9; opacity: .65; }
+.dial-needle { stroke: var(--text); stroke-width: 6; stroke-linecap: round; }
+.dial-needle.pit-hot, .dial-needle.pit-cold { stroke: var(--bad); }
 .meter { display: block; width: 5rem; height: .4rem; background: var(--track); border-radius: 1rem; overflow: hidden; }
 .meter i { display: block; height: 100%; background: var(--ember); transition: width .4s; }
 .meter-l { width: 100%; height: .55rem; }

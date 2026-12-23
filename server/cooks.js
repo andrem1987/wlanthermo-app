@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { estimate } from './estimate.js';
+import { Pits } from './pits.js';
 import { InputError } from './protocol.js';
 
 const KEEP = 3 * 3_600_000;
@@ -43,7 +44,8 @@ function buildAlert(b) {
 
 /** Garvorgänge mit Phasen, Hinweisen und Kurzzeitpuffer für die Restzeit. */
 export class Cooks {
-  constructor(store, device) {
+  constructor(store, device, pits = new Pits(store)) {
+    this.pits = pits;
     this.store = store;
     this.device = device;
     this.buffer = new Map();
@@ -60,8 +62,8 @@ export class Cooks {
     }
   }
 
-  #emit(cook, kind, message, now) {
-    this.events = [...this.events.filter((e) => e.at > now - EVENT_KEEP), { id: randomUUID(), at: now, kind, cookId: cook.id, channel: cook.channel, text: message }];
+  #emit({ id = null, channel }, kind, message, now) {
+    this.events = [...this.events.filter((e) => e.at > now - EVENT_KEEP), { id: randomUUID(), at: now, kind, cookId: id, channel, text: message }];
   }
 
   onData(data, now = Date.now()) {
@@ -75,6 +77,7 @@ export class Cooks {
       if (cook) dirty = this.#advance(cook, c.temp, now) || dirty;
     }
     dirty = this.#alerts(now, true) || dirty;
+    for (const e of this.pits.check(data.channels, now)) this.#emit({ channel: e.channel }, 'pit', e.text, now);
     if (dirty) this.store.save();
   }
 
@@ -147,10 +150,10 @@ export class Cooks {
 
   #temp(number) { return this.device.data?.channels.find((x) => x.number === number)?.temp ?? null; }
 
-  /** Garraumtemperatur eines Vorgangs: gewählter Kanal, sonst der des ersten Pitmasters. */
+  /** Garraumtemperatur eines Vorgangs: gewählter Kanal (0 = keiner), sonst erster Garraumfühler, sonst der des Pitmasters. */
   ambientChannel(cook) {
     const d = this.device.data;
-    const n = cook.ambientChannel ?? d?.pitmasters[0]?.channel;
+    const n = cook.ambientChannel ?? d?.channels.find((c) => this.pits.has(c.number) && c.temp !== null)?.number ?? d?.pitmasters[0]?.channel;
     return n === cook.channel ? null : d?.channels.find((c) => c.number === n && c.temp !== null) ?? null;
   }
 
@@ -168,7 +171,7 @@ export class Cooks {
       alerts: c.alerts ?? [],
       pull: pullTemp(c),
       phase: phaseOf(c),
-      ambient: amb ? { number: amb.number, name: amb.name, temp: amb.temp } : null,
+      ambient: amb ? { number: amb.number, name: this.pits.nameOf(amb), temp: amb.temp } : null,
       eta: this.#eta(c, now),
     };
   }
@@ -198,6 +201,7 @@ export class Cooks {
   async create(b) {
     const channel = this.device.data?.channels.find((c) => c.number === Number(b.channel));
     if (!channel) throw new InputError('Kanal nicht vorhanden');
+    if (this.pits.has(channel.number)) throw new InputError('Dieser Kanal misst den Garraum', 409);
     if (this.active.some((c) => c.channel === channel.number)) throw new InputError('Auf diesem Fühler läuft schon ein Garvorgang', 409);
     const alerts = Array.isArray(b.alerts) ? b.alerts : [];
     if (alerts.length > MAX_ALERTS) throw new InputError(`Höchstens ${MAX_ALERTS} Hinweise je Garvorgang`);
@@ -207,7 +211,7 @@ export class Cooks {
       meat: text(b.meat, 40),
       doneness: text(b.doneness, 40),
       channel: channel.number,
-      ambientChannel: b.ambientChannel ? Number(b.ambientChannel) : null,
+      ambientChannel: b.ambientChannel === undefined || b.ambientChannel === null ? null : Number(b.ambientChannel) || 0,
       target: this.#number(b.target, 1, 400, 'Zieltemperatur'),
       carry: this.#number(b.carry ?? 0, 0, 20, 'Nachgaren'),
       restMin: this.#number(b.restMin ?? 0, 0, 480, 'Ruhezeit'),
@@ -234,6 +238,7 @@ export class Cooks {
       Object.assign(c, { target, carry, reachedAt: null, pullAt: null, shortAt: null });
     }
     if (b.restMin !== undefined) Object.assign(c, { restMin: this.#number(b.restMin, 0, 480, 'Ruhezeit'), restDoneAt: null });
+    if (b.ambientChannel !== undefined) c.ambientChannel = Number(b.ambientChannel) || 0;
     if (b.name !== undefined) c.name = text(b.name, 60) || c.name;
     if (b.doneness !== undefined) c.doneness = text(b.doneness, 40);
     if (b.note !== undefined) c.note = text(b.note, 2000);

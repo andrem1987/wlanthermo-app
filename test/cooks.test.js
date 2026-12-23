@@ -4,7 +4,7 @@ import { Cooks, phaseOf } from '../server/cooks.js';
 
 const M = 60_000;
 function setup(temp = 10, pit = 20) {
-  const store = { data: { cooks: [] }, save: async () => {} };
+  const store = { data: { settings: {}, cooks: [] }, save: async () => {} };
   const device = { online: true, data: { system: { unit: 'C' }, pitmasters: [{ id: 0, channel: 1 }], channels: [{ number: 1, name: 'Garraum', temp: pit }, { number: 2, name: 'F2', temp }] } };
   const cooks = new Cooks(store, device);
   const feed = (t, at, p = device.data.channels[0].temp) => { device.data.channels[1].temp = t; device.data.channels[0].temp = p; cooks.onData(device.data, at); };
@@ -76,4 +76,30 @@ test('Teilen: nur mit gültigem Link, widerrufbar, ohne Kennungen', async () => 
   await cooks.share(c.id, false);
   assert.throws(() => cooks.shared(share), /gilt nicht mehr/);
   assert.throws(() => cooks.shared('null'), /gilt nicht mehr/);
+});
+
+test('Garraumfühler: Meldung erst nach dem Anheizen und nach einer Minute, mit freiem Namen', async () => {
+  const { cooks, feed, kinds } = setup();
+  await cooks.pits.set(1, { name: 'Smoker links oben' });
+  const ch = cooks.device.data.channels;
+  Object.assign(ch[0], { min: 100, max: 130 });
+  let t = 1e12;
+  const go = (p, min = 1) => { feed(20, t += min * M, p); };
+  go(20); go(60); go(98); assert.equal(kinds().length, 0);
+  go(115); go(96, 0.5); go(112, 0.4); assert.equal(kinds().length, 0, 'Deckel kurz offen');
+  go(140); go(141); go(142); assert.deepEqual(kinds(), ['pit']);
+  assert.match(cooks.events[0].text, /Smoker links oben zu heiß: 141°, Max 130°/);
+  go(115); go(90); go(89); assert.equal(kinds().length, 2);
+  await assert.rejects(cooks.create({ channel: 1, target: 60 }), /Garraum/);
+  await assert.rejects(cooks.pits.set(1, { name: 'x'.repeat(31) }));
+});
+
+test('Garraum für die Restzeit: erster Garraumfühler, "Keiner" gilt wirklich', async () => {
+  const { cooks } = setup();
+  cooks.device.data.pitmasters[0].channel = 2;
+  await cooks.pits.set(1, { name: 'Ofen' });
+  const c = await cooks.create({ channel: 2, target: 90 });
+  assert.equal(cooks.viewOf(c).ambient.name, 'Ofen');
+  await cooks.update(c.id, { ambientChannel: 0 });
+  assert.equal(cooks.viewOf(c).ambient, null);
 });

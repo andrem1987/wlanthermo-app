@@ -3,10 +3,14 @@ import { deg, meatColor } from './lib.js';
 
 const R = 90, A0 = 220, SWEEP = 280; // Öffnung unten
 const pt = (a, r = R) => [100 + r * Math.sin((a * Math.PI) / 180), 100 - r * Math.cos((a * Math.PI) / 180)];
-const arc = (f) => {
-  const [x1, y1] = pt(A0), [x2, y2] = pt(A0 + SWEEP * f);
-  return `M${x1} ${y1}A${R} ${R} 0 ${SWEEP * f > 180 ? 1 : 0} 1 ${x2} ${y2}`;
+const arc = (f, from = 0) => {
+  const [x1, y1] = pt(A0 + SWEEP * from), [x2, y2] = pt(A0 + SWEEP * f);
+  return `M${x1} ${y1}A${R} ${R} 0 ${SWEEP * (f - from) > 180 ? 1 : 0} 1 ${x2} ${y2}`;
 };
+/** Lage auf der Garraum-Skala: Min liegt bei einem Viertel, Max bei drei Vierteln. */
+const place = (c) => Math.min(0.99, Math.max(0.01, 0.25 + (0.5 * (c.temp - c.min)) / (c.max - c.min || 1)));
+export const pitState = (c) => (c.temp === null ? 'none' : c.temp > c.max ? 'hot' : c.temp < c.min ? 'cold' : 'in');
+export const PIT_TEXT = { none: 'Kein Fühler gesteckt', hot: 'Zu heiß', cold: 'Zu kalt', in: 'Im Bereich' };
 
 /** Temperaturring. Der Kreis innen zeigt die Anschnittfarbe beim aktuellen Garpunkt. */
 export function Dial({ temp, target, pull, start, ambient, tone, done, unit, large }) {
@@ -35,6 +39,20 @@ export function Dial({ temp, target, pull, start, ambient, tone, done, unit, lar
 /** Freier Kanal: leerer Ring in der Kanalfarbe mit der Kanalnummer. */
 export const Slot = ({ number, color }) => html`<svg class="slot-ring" viewBox="0 0 200 200" role="img" aria-label=${`Kanal ${number}`}>
   <path d=${arc(1)} style=${{ stroke: color }} /><text x="100" y="104" aria-hidden="true">${number}</text></svg>`;
+
+/** Garraum-Ring: grüner Bereich zwischen Min und Max, Zeiger auf der aktuellen Temperatur. */
+export function PitDial({ c }) {
+  const a = c.temp === null ? null : A0 + SWEEP * place(c);
+  return html`<div class="dial dial-l" role="img" aria-label=${`${c.name} ${deg(c.temp, 1)}, Min ${deg(c.min)}, Max ${deg(c.max)}`}>
+    <svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="78" class="dial-disc" />
+      <path d=${arc(1)} class="dial-track" /><path d=${arc(0.75, 0.25)} class="dial-band" />
+      ${a !== null && html`<line class=${`dial-needle pit-${pitState(c)}`} x1=${pt(a, 80)[0]} y1=${pt(a, 80)[1]} x2=${pt(a, 98)[0]} y2=${pt(a, 98)[1]} />`}</svg>
+    <div class="dial-text" aria-hidden="true"><span class=${`dial-temp ${c.temp >= 99.95 ? 'three' : ''}`}>${c.temp === null ? '–' : c.temp.toFixed(1).replace('.', ',')}${c.temp !== null && html`<i>°</i>`}</span>
+      <span class="dial-pair"><span><b>${deg(c.min)}</b>Min</span><span><b>${deg(c.max)}</b>Max</span></span></div>
+  </div>`;
+}
+
+export const PitBar = ({ c }) => html`<span class="pitbar" aria-hidden="true"><i class="band"></i><i class=${`pos pit-${pitState(c)}`} style=${{ left: `${place(c) * 100}%` }}></i></span>`;
 
 export function Sheet({ title, onClose, children }) {
   const ref = useRef();
