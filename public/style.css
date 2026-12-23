@@ -30,7 +30,7 @@ button:disabled { opacity: .45; }
 
 /* Rahmen */
 #app { --side: max(1rem, calc((100vw - 66rem) / 2)); height: 100%; display: flex; flex-direction: column; }
-.scroll { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: none; padding: .25rem var(--side) 2rem; }
+.scroll { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: none; padding: .25rem var(--side) 1rem; }
 .pull { display: flex; align-items: center; justify-content: center; gap: .6rem; overflow: hidden; color: var(--muted); font-size: .9rem; transition: height .25s; }
 .pull.is-pulling { transition: none; }
 .pull svg { flex: none; width: 1.7rem; transform: rotate(-90deg); }
@@ -111,8 +111,17 @@ button:disabled { opacity: .45; }
 .probe-text strong.ph-pull, .eta.ph-pull strong { color: var(--ember-ink); }
 .probe-text strong.ph-short, .eta.ph-short strong { color: var(--bad); }
 .warn { color: var(--bad); font-weight: 600; }
-.free { margin-top: 1.5rem; }
-.free h2 { font-size: 1rem; font-weight: 600; color: var(--muted); margin-bottom: .6rem; }
+.scroll { display: flex; flex-direction: column; }
+.scroll > * { flex: none; }
+.scroll > .home { flex: 1 0 auto; display: flex; flex-direction: column; }
+.home > * { flex: none; }
+/* Rutscht ganz nach unten, solange darüber Platz ist */
+.free { margin-top: auto; padding-top: 1rem; }
+.free-head { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 3rem; padding: 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--muted); font-weight: 600; text-align: left; cursor: pointer; }
+.free-head b { min-width: 1.5rem; padding: .05rem .4rem; border-radius: 1rem; background: var(--raise); color: var(--text); font-size: .85rem; text-align: center; }
+.free-head .icon { width: 1.3rem; margin-left: auto; transition: transform .2s; }
+.free-head[aria-expanded='true'] .icon { transform: rotate(180deg); }
+.free .slots { padding-top: .3rem; }
 .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .6rem; }
 .slot { display: flex; align-items: center; gap: .7rem; min-height: 4rem; padding: .5rem .75rem; border-radius: .6rem; background: var(--panel); text-decoration: none; }
 .slot:active { background: var(--raise); }

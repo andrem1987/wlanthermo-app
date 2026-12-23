@@ -1,4 +1,4 @@
-import { html, useEffect, useMemo, useState } from '../vendor/preact.js';
+import { html, useEffect, useMemo, useRef, useState } from '../vendor/preact.js';
 import { HistoryChart, useHistory } from './chart.js';
 import { AddAlert, EditChannel, EditCook, RepeatCook, ShareCook, StartCook, alertText } from './cook.js';
 import { api, chime, clock, command, day, deg, duration, etaText, readable, toast, unlockAudio, useBusy, useTick } from './lib.js';
@@ -28,13 +28,28 @@ function PitStrip({ state }) {
   });
 }
 
+// Startet eingeklappt, bleibt beim Zurückkommen aus einem Kanal aber so, wie man es verlassen hat.
+let freeOpen = false;
+function FreeChannels({ channels }) {
+  const [open, setOpen] = useState(freeOpen);
+  const ref = useRef();
+  const toggle = () => { freeOpen = !open; setOpen(freeOpen); };
+  useEffect(() => { if (open) ref.current.scrollIntoView({ block: 'nearest' }); }, [open]);
+  return html`<section class="free" ref=${ref}>
+    <button type="button" class="free-head" aria-expanded=${open} onClick=${toggle}>
+      <span>Nicht gesteckt</span><b>${channels.length}</b><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg></button>
+    ${open && html`<ul class="slots">${channels.map((c) => html`<li key=${c.number}><a class="slot" href=${`#/fuehler/${c.number}`}>
+      <${Slot} number=${c.number} color=${readable(c.color)} />
+      <span class="slot-name">${c.name}</span></a></li>`)}</ul>`}</section>`;
+}
+
 export function Grill({ state }) {
   const on = state.channels.filter((c) => c.temp !== null);
   const off = state.channels.filter((c) => c.temp === null);
   const pit = new Set(state.pitmasters.filter((p) => p.typ === 'auto').map((p) => p.channel));
   const cookOf = (c) => state.cooks.find((k) => k.channel === c.number);
   const list = on.filter((c) => (!pit.has(c.number) && !c.pit) || cookOf(c)).sort((a, b) => Boolean(cookOf(b)) - Boolean(cookOf(a)) || a.number - b.number);
-  return html`<${PitStrip} state=${state} />
+  return html`<div class="home"><${PitStrip} state=${state} />
     ${!on.length && html`<div class="empty"><p>Kein Fühler gesteckt.</p><p>Sobald ein Fühler am WLANThermo Werte liefert, erscheint er hier.</p></div>`}
     <ul class="probes">${list.map((c) => {
       const k = cookOf(c);
@@ -48,10 +63,7 @@ export function Grill({ state }) {
           ${outOfRange(c) && (!k || k.phase === 'cook') && html`<span class="warn">${c.temp >= c.max ? `Über ${deg(c.max)}` : `Unter ${deg(c.min)}`}</span>`}
         </span></a></li>`;
     })}</ul>
-    ${off.length > 0 && html`<section class="free"><h2>Nicht gesteckt</h2>
-      <ul class="slots">${off.map((c) => html`<li key=${c.number}><a class="slot" href=${`#/fuehler/${c.number}`}>
-        <${Slot} number=${c.number} color=${readable(c.color)} />
-        <span class="slot-name">${c.name}</span></a></li>`)}</ul></section>`}`;
+    ${off.length > 0 && html`<${FreeChannels} channels=${off} />`}</div>`;
 }
 
 // ---------- Einzelner Fühler ----------
