@@ -1,4 +1,4 @@
-import { html, render, useEffect, useRef, useState } from '/vendor/preact.js';
+import { html, render, useEffect, useRef, useState } from '../vendor/preact.js';
 import { chime, clock, unlockAudio, useToast } from './lib.js';
 import { Icon } from './parts.js';
 import { CookDetail, DeviceView, Grill, History, Pitmaster, Probe } from './views.js';
@@ -26,6 +26,29 @@ function useLive() {
   return [state, link];
 }
 
+const loaded = document.querySelector('meta[name=app-version]')?.content;
+function reload(version) {
+  // Höchstens ein automatischer Versuch je Version, falls ein Proxy die alte Startseite festhält.
+  try {
+    if (sessionStorage.getItem('reloaded') === version) return;
+    sessionStorage.setItem('reloaded', version);
+  } catch { return; }
+  location.reload();
+}
+/** Läuft auf dem Server eine neuere Oberfläche? Lädt beim nächsten Seitenwechsel oder Zurückkehren neu. */
+function useUpdate(state) {
+  const version = state?.version;
+  const stale = Boolean(version && loaded && version !== loaded);
+  useEffect(() => {
+    if (!stale) return undefined;
+    const go = () => document.visibilityState === 'visible' && !document.querySelector('dialog[open]') && reload(version);
+    addEventListener('hashchange', go);
+    document.addEventListener('visibilitychange', go);
+    return () => { removeEventListener('hashchange', go); document.removeEventListener('visibilitychange', go); };
+  }, [stale, version]);
+  return stale;
+}
+
 function useReadyAlert(state) {
   const [open, setOpen] = useState([]);
   const seen = useRef(null);
@@ -46,6 +69,7 @@ function App() {
   const [route, setRoute] = useState(parse);
   const [note, closeNote] = useToast();
   const [ready, dismiss] = useReadyAlert(state);
+  const stale = useUpdate(state);
   useEffect(() => {
     const go = () => { setRoute(parse()); scrollTo(0, 0); };
     addEventListener('hashchange', go);
@@ -73,11 +97,15 @@ function App() {
   return html`
     <header class="top">${parent && html`<a class="back" href=${parent} aria-label="Zurück"><svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></a>`}<h1>${title}</h1>
       ${state?.system?.soc !== null && state?.system && html`<span class="battery">Akku ${state.system.soc} %</span>`}</header>
+    ${stale && html`<div class="updatebar" role="status"><span>Neue Version verfügbar</span><button type="button" onClick=${() => location.reload()}>Aktualisieren</button></div>`}
     ${problem && html`<p class="problem" role="alert">${problem}</p>`}
     ${ready.map((c) => html`<div key=${c.id} class="readybar" role="alert"><a href=${`#/fuehler/${c.channel}`}>${c.name} hat ${Math.round(c.target)}° erreicht</a><button type="button" onClick=${() => dismiss(c.id)}>Verstanden</button></div>`)}
     <main class=${problem ? 'stale' : ''}>${view}</main>
     <nav class="tabs" aria-label="Bereiche">${TABS.map(([p, icon, text]) => html`<a key=${p} href=${`#/${p}`} aria-current=${p === tab ? 'page' : null}><${Icon} name=${icon} />${text}</a>`)}</nav>
     ${note && html`<div class=${`toast ${note.kind}`} role="status" onClick=${closeNote}>${note.text}</div>`}`;
 }
+
+// iOS beachtet user-scalable=no nicht, deshalb die Zoom-Geste dort abfangen.
+for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
 
 render(html`<${App} />`, document.getElementById('app'));

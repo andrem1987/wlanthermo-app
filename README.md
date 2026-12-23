@@ -91,6 +91,8 @@ npm test
 TEST_MQTT_URL=mqtt://127.0.0.1:1883 TEST_INFLUX_URL=http://127.0.0.1:8086 TEST_INFLUX_DATABASE=test TEST_INFLUX_TOKEN=... npm test
 ```
 
+Die Oberfläche braucht keinen Build-Schritt. Der Server bildet beim Start eine Prüfsumme über alle Dateien und setzt sie in deren Adressen ein (`server/assets.js`). Offene Seiten erkennen daran eine neue Version und laden neu.
+
 `server/protocol.js` beschreibt das Datenformat der Firmware. Wichtig: `setpitmaster` wertet die Position in der Liste aus, nicht die `id`. Deshalb schickt die App immer alle Pitmaster mit.
 
 Kein offizielles Projekt von WLANThermo oder MEATER.

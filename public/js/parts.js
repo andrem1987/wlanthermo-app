@@ -1,4 +1,4 @@
-import { html, useEffect, useRef } from '/vendor/preact.js';
+import { html, useEffect, useRef } from '../vendor/preact.js';
 import { deg, meatColor } from './lib.js';
 
 const R = 90, A0 = 220, SWEEP = 280; // Öffnung unten

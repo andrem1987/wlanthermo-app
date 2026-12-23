@@ -1,5 +1,5 @@
-import { html, useEffect, useMemo, useRef, useState } from '/vendor/preact.js';
-import uPlot from '/vendor/uplot.js';
+import { html, useEffect, useMemo, useRef, useState } from '../vendor/preact.js';
+import uPlot from '../vendor/uplot.js';
 import { api, readable } from './lib.js';
 
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();

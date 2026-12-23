@@ -1,4 +1,4 @@
-import { html, useState } from '/vendor/preact.js';
+import { html, useState } from '../vendor/preact.js';
 import { api, command, toast, toUnit, useBusy } from './lib.js';
 import { MEATS } from './meats.js';
 import { Segments, Sheet, Stepper } from './parts.js';

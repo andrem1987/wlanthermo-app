@@ -1,10 +1,10 @@
 import { timingSafeEqual, createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Fastify from 'fastify';
-import fastifyStatic from '@fastify/static';
 import { loadConfig } from './config.js';
+import { loadAssets, serveAssets } from './assets.js';
 import { createCloudServer, newToken } from './cloud.js';
 import { Cooks } from './cooks.js';
 import { Device } from './device.js';
@@ -15,6 +15,7 @@ import { Store } from './store.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const HOUR = 3_600_000;
+const release = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
 
 export async function createApp(cfg) {
   const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' }, logController: new Fastify.LogController({ disableRequestLogging: true }), forceCloseConnections: true });
@@ -23,6 +24,7 @@ export async function createApp(cfg) {
   const influx = new Influx(cfg.influx, app.log);
   const cooks = new Cooks(store, device);
   const clients = new Set();
+  const assets = loadAssets(root);
 
   if (cfg.influx.url) {
     influx.history(Date.now() - 3 * HOUR, Date.now()).then((h) => cooks.seed(h)).catch(() => {});
@@ -30,6 +32,8 @@ export async function createApp(cfg) {
 
   const snapshot = () => ({
     now: Date.now(),
+    version: assets.version,
+    release,
     online: device.online,
     lastData: device.lastData || null,
     via: device.via ?? null,
@@ -89,6 +93,9 @@ export async function createApp(cfg) {
 
   // ---- API ----
   app.get('/healthz', async () => ({ ok: true }));
+  app.addHook('onSend', async (req, reply) => {
+    if (req.url.startsWith('/api/')) reply.header('cache-control', 'no-store');
+  });
   app.get('/api/state', async () => snapshot());
   app.get('/api/events', (req, reply) => {
     reply.hijack();
@@ -189,18 +196,7 @@ export async function createApp(cfg) {
   });
 
   // ---- Oberfläche ----
-  const vendor = {
-    'preact.js': [join(root, 'node_modules/htm/preact/standalone.module.js'), 'text/javascript'],
-    'uplot.js': [join(root, 'node_modules/uplot/dist/uPlot.esm.js'), 'text/javascript'],
-    'uplot.css': [join(root, 'node_modules/uplot/dist/uPlot.min.css'), 'text/css'],
-    'archivo.woff2': [join(root, 'node_modules/@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2'), 'font/woff2'],
-  };
-  app.get('/vendor/:file', async (req, reply) => {
-    const v = vendor[req.params.file];
-    if (!v) return reply.code(404).send({ error: 'Nicht gefunden' });
-    return reply.header('cache-control', 'public, max-age=86400').type(v[1]).send(createReadStream(v[0]));
-  });
-  await app.register(fastifyStatic, { root: join(root, 'public'), cacheControl: false });
+  serveAssets(app, assets);
 
   app.addHook('onClose', async () => {
     clearInterval(beat);

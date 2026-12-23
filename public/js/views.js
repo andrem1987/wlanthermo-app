@@ -1,4 +1,4 @@
-import { html, useEffect, useMemo, useState } from '/vendor/preact.js';
+import { html, useEffect, useMemo, useState } from '../vendor/preact.js';
 import { HistoryChart, useHistory } from './chart.js';
 import { EditChannel, EditCook, StartCook } from './cook.js';
 import { api, chime, clock, command, day, deg, duration, etaText, readable, toast, unlockAudio, useBusy } from './lib.js';
@@ -275,6 +275,7 @@ export function DeviceView({ state }) {
       ${http.enabled && html`<p class="hint">PID-Werte, WLAN und Updates stellst du in der Weboberfläche des WLANThermo ein.</p>`}
     </section>
     <section class="panel"><h2>Diese App</h2>
+      <p class="hint">Version ${state.release}, Stand ${state.version}</p>
       <h3>Darstellung</h3>
       <${Segments} label="Darstellung" value=${theme} options=${[['dark', 'Dunkel'], ['light', 'Hell für draußen']]} onChange=${pick} />
       <h3>Signalton</h3>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from '/vendor/preact.js';
+import { useEffect, useState } from '../vendor/preact.js';
 
 export async function api(method, path, body) {
   let res;

@@ -116,6 +116,18 @@ describe('App', () => {
     assert.match(r.json().error, /Anmeldung/);
     assert.equal(sim.pm[0].typ, 'auto');
   });
+  test('Oberfläche: Startseite nie zwischengespeichert, Dateien mit Version in der Adresse', async () => {
+    const get = (u) => call(ctx.app, 'GET', u);
+    const page = await get('/');
+    assert.equal(page.headers['cache-control'], 'no-store');
+    const { version } = (await get('/api/state')).json();
+    assert.ok(!page.body.includes('__VERSION__'));
+    for (const [, u] of page.body.matchAll(/(?:src|href)="(\/[^"]+)"/g)) assert.equal((await get(u)).statusCode, 200, u);
+    assert.match((await get(`/v/${version}/js/app.js`)).headers['cache-control'], /immutable/);
+    assert.equal((await get('/v/alt/js/app.js')).headers['cache-control'], 'no-store');
+    assert.equal((await get('/v/x/../../package.json')).statusCode, 404);
+    assert.equal((await get('/%2e%2e/package.json')).statusCode, 404);
+  });
   test('ohne Schutzkopf keine Änderung', async () => {
     assert.equal((await call(ctx.app, 'POST', '/api/pitmasters/0', { typ: 'off' }, {})).statusCode, 403);
   });
