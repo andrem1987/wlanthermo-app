@@ -1,7 +1,7 @@
 import { html, useEffect, useMemo, useState } from '../vendor/preact.js';
 import { HistoryChart, useHistory } from './chart.js';
 import { AddAlert, EditChannel, EditCook, RepeatCook, ShareCook, StartCook, alertText } from './cook.js';
-import { api, chime, clock, command, day, deg, duration, etaText, readable, toast, unlockAudio, useBusy } from './lib.js';
+import { api, chime, clock, command, day, deg, duration, etaText, readable, toast, unlockAudio, useBusy, useTick } from './lib.js';
 import { toneOf } from './meats.js';
 import { Dial, PIT_TEXT, PitBar, PitDial, Segments, Slot, Stepper, pitState } from './parts.js';
 
@@ -60,8 +60,7 @@ export function Probe({ state, number }) {
   const [busy, run] = useBusy();
   const c = state.channels.find((x) => x.number === number);
   const cook = state.cooks.find((k) => k.channel === number);
-  const [tick, setTick] = useState(0);
-  useEffect(() => { const t = setInterval(() => setTick((x) => x + 1), 60_000); return () => clearInterval(t); }, []);
+  const tick = useTick();
   const [from, to] = useMemo(() => {
     const now = Date.now();
     return [Math.max(cook ? cook.start - 5 * 60_000 : 0, now - 12 * HOUR, cook ? 0 : now - 2 * HOUR), now];
@@ -169,10 +168,9 @@ export function Pitmaster({ state }) {
 const RANGES = [[1, '1 Std'], [6, '6 Std'], [24, '24 Std'], [72, '3 Tage']];
 export function History({ state }) {
   const [hours, setHours] = useState(6);
-  const [tick, setTick] = useState(0);
+  const tick = useTick();
   const [cooks, setCooks] = useState(null);
-  useEffect(() => { api('GET', '/cooks').then(setCooks).catch((e) => toast(e.message, 'error')); }, [state.cooks.length]);
-  useEffect(() => { const t = setInterval(() => setTick((x) => x + 1), 60_000); return () => clearInterval(t); }, []);
+  useEffect(() => { api('GET', '/cooks').then(setCooks).catch((e) => toast(e.message, 'error')); }, [state.cooks.length, tick]);
   const [from, to] = useMemo(() => [Date.now() - hours * HOUR, Date.now()], [hours, tick]);
   const h = useHistory(from, null, tick);
   return html`<div class="history">
@@ -204,10 +202,11 @@ export function CookDetail({ state, id }) {
   return html`<${CookReport} key=${id} ...${{ state, cook, setCook, busy, run }} />`;
 }
 function CookReport({ state, cook, setCook, busy, run }) {
-  const [now] = useState(Date.now());
+  const tick = useTick();
+  const now = useMemo(() => Date.now(), [tick]);
   const [sheet, setSheet] = useState(null);
   const from = cook.start, to = cook.end ?? now;
-  const h = useHistory(from, to, 0);
+  const h = useHistory(from, to, cook.end ? 0 : tick);
   const amb = cook.ambientChannel;
   const core = range(h.data?.series[`t${cook.channel}`]);
   const pit = amb ? range(h.data?.series[`t${amb}`]) : null;

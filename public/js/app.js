@@ -1,6 +1,7 @@
 import { html, render, useEffect, useRef, useState } from '../vendor/preact.js';
-import { chime, clock, unlockAudio, useToast } from './lib.js';
+import { api, chime, clock, toast, unlockAudio, useToast } from './lib.js';
 import { Battery, Icon } from './parts.js';
+import { PullArea } from './pull.js';
 import { CookDetail, DeviceView, Grill, History, Pitmaster, Probe } from './views.js';
 
 const TABS = [['', 'grill', 'Grill'], ['pitmaster', 'pit', 'Pitmaster'], ['verlauf', 'verlauf', 'Verlauf'], ['geraet', 'geraet', 'Gerät']];
@@ -9,21 +10,38 @@ const parse = () => location.hash.replace(/^#\/?/, '').split('/');
 function useLive() {
   const [state, set] = useState(null);
   const [link, setLink] = useState(true);
+  const take = (d) => { set({ ...d, cooks: d.cooks.map((c) => ({ ...c, now: d.now })) }); setLink(true); };
+  const connect = useRef(null);
   useEffect(() => {
     let es;
     const open = () => {
       es?.close();
       es = new EventSource('/api/events');
-      es.onmessage = (e) => { const d = JSON.parse(e.data); set({ ...d, cooks: d.cooks.map((c) => ({ ...c, now: d.now })) }); setLink(true); };
+      es.onmessage = (e) => take(JSON.parse(e.data));
       es.onerror = () => { setLink(false); if (es.readyState === 2) setTimeout(open, 5000); };
     };
+    connect.current = open;
     open();
     // Handys frieren Tabs ein; beim Zurückkehren frisch verbinden.
     const back = () => document.visibilityState === 'visible' && open();
     document.addEventListener('visibilitychange', back);
     return () => { es.close(); document.removeEventListener('visibilitychange', back); };
   }, []);
-  return [state, link];
+  /** Frische Werte direkt vom WLANThermo holen. */
+  const refresh = async () => {
+    const pause = new Promise((r) => { setTimeout(r, 600); }); // sonst blitzt die Anzeige nur auf
+    try {
+      const d = await api('POST', '/refresh');
+      // Neue Version auf dem Server: gleich ganz neu laden.
+      if (loaded && d.version !== loaded) { location.reload(); return; }
+      take(d);
+      if (!link) connect.current();
+      dispatchEvent(new Event('app-refresh'));
+      if (!d.online) toast('Das WLANThermo antwortet nicht', 'error');
+    } catch (e) { toast(e.message, 'error'); }
+    await pause;
+  };
+  return [state, link, refresh];
 }
 
 const loaded = document.querySelector('meta[name=app-version]')?.content;
@@ -69,13 +87,13 @@ function useEvents(state) {
 }
 
 function App() {
-  const [state, link] = useLive();
+  const [state, link, refresh] = useLive();
   const [route, setRoute] = useState(parse);
   const [note, closeNote] = useToast();
   const [events, dismiss] = useEvents(state);
   const stale = useUpdate(state);
   useEffect(() => {
-    const go = () => { setRoute(parse()); scrollTo(0, 0); };
+    const go = () => { setRoute(parse()); document.querySelector('.scroll')?.scrollTo(0, 0); };
     addEventListener('hashchange', go);
     addEventListener('pointerdown', unlockAudio, { once: true });
     return () => removeEventListener('hashchange', go);
@@ -101,10 +119,12 @@ function App() {
   return html`
     <header class="top">${parent && html`<a class="back" href=${parent} aria-label="Zurück"><svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></a>`}<h1>${title}</h1>
       ${state?.system?.soc !== null && state?.system && html`<${Battery} soc=${state.system.soc} charging=${state.system.charge} />`}</header>
+    <div class="notices">
     ${stale && html`<div class="updatebar" role="status"><span>Neue Version verfügbar</span><button type="button" onClick=${() => location.reload()}>Aktualisieren</button></div>`}
     ${problem && html`<p class="problem" role="alert">${problem}</p>`}
     ${events.map((e) => html`<div key=${e.id} class=${`eventbar ev-${e.kind}`} role="alert"><a href=${`#/fuehler/${e.channel}`}>${e.text}<small>${clock(e.at)}</small></a><button type="button" onClick=${() => dismiss(e.id)}>Verstanden</button></div>`)}
-    <main class=${problem ? 'stale' : ''}>${view}</main>
+    </div>
+    <${PullArea} className=${problem ? 'stale' : ''} onRefresh=${refresh}>${view}</${PullArea}>
     <nav class="tabs" aria-label="Bereiche">${TABS.map(([p, icon, text]) => html`<a key=${p} href=${`#/${p}`} aria-current=${p === tab ? 'page' : null}><${Icon} name=${icon} />${text}</a>`)}</nav>
     ${note && html`<div class=${`toast ${note.kind}`} role="status" onClick=${closeNote}>${note.text}</div>`}`;
 }

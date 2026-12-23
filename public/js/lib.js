@@ -38,6 +38,18 @@ export async function command(path, body, done) {
   return r;
 }
 
+/** Zählt jede Minute und beim Herunterziehen hoch, damit Verläufe neu geladen werden. */
+export function useTick() {
+  const [tick, set] = useState(0);
+  useEffect(() => {
+    const up = () => set((x) => x + 1);
+    const t = setInterval(up, 60_000);
+    addEventListener('app-refresh', up);
+    return () => { clearInterval(t); removeEventListener('app-refresh', up); };
+  }, []);
+  return tick;
+}
+
 export function useBusy() {
   const [busy, set] = useState(false);
   const run = async (fn) => {

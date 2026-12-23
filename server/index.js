@@ -103,6 +103,7 @@ export async function createApp(cfg) {
     if (req.url.startsWith('/api/')) reply.header('cache-control', 'no-store');
   });
   app.get('/api/state', async () => snapshot());
+  app.post('/api/refresh', async () => { await device.refresh(); return snapshot(); });
   app.get('/api/events', (req, reply) => {
     reply.hijack();
     reply.raw.writeHead(200, {
