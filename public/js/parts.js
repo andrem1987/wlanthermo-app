@@ -1,0 +1,71 @@
+import { html, useEffect, useRef } from '/vendor/preact.js';
+import { deg, meatColor } from './lib.js';
+
+const R = 90, A0 = 220, SWEEP = 280; // Öffnung unten
+const pt = (a, r = R) => [100 + r * Math.sin((a * Math.PI) / 180), 100 - r * Math.cos((a * Math.PI) / 180)];
+const arc = (f) => {
+  const [x1, y1] = pt(A0), [x2, y2] = pt(A0 + SWEEP * f);
+  return `M${x1} ${y1}A${R} ${R} 0 ${SWEEP * f > 180 ? 1 : 0} 1 ${x2} ${y2}`;
+};
+
+/** Temperaturring. Der Kreis innen zeigt die Anschnittfarbe beim aktuellen Garpunkt. */
+export function Dial({ temp, target, start, ambient, tone, done, unit, large }) {
+  const from = Math.min(start ?? 0, temp ?? 0);
+  const f = temp === null || !target ? 0 : done || temp >= target ? 1 : Math.min(1, Math.max(0, (temp - from) / (target - from || 1)));
+  const core = temp === null ? null : meatColor(tone, unit === 'F' ? (temp - 32) / 1.8 : temp);
+  const label = `Kern ${deg(temp, 1)}${target ? `, Ziel ${deg(target)}` : ''}${ambient !== undefined && ambient !== null ? `, Garraum ${deg(ambient)}` : ''}`;
+  return html`<div class=${`dial ${large ? 'dial-l' : ''} ${done ? 'is-done' : ''}`} role="img" aria-label=${label}>
+    <svg viewBox="0 0 200 200" aria-hidden="true">
+      <circle cx="100" cy="100" r="78" class="dial-disc" style=${core ? { fill: core } : null} />
+      <path d=${arc(1)} class="dial-track" />
+      ${f > 0.004 && html`<path d=${arc(f)} class="dial-fill" />`}
+    </svg>
+    <div class=${`dial-text ${core ? 'on-meat' : ''}`} aria-hidden="true">
+      <span class=${`dial-temp ${temp >= 99.95 ? 'three' : ''}`}>${temp === null ? '–' : temp.toFixed(large ? 1 : 0).replace('.', ',')}<i>°</i></span>
+      ${large && target && html`<span class="dial-pair">
+        <span><b>${deg(target)}</b>Ziel</span>
+        ${ambient !== null && ambient !== undefined && html`<span><b>${deg(ambient)}</b>Garraum</span>`}
+      </span>`}
+    </div>
+  </div>`;
+}
+
+export function Sheet({ title, onClose, children }) {
+  const ref = useRef();
+  useEffect(() => { ref.current.showModal(); }, []);
+  return html`<dialog ref=${ref} class="sheet" aria-label=${title} onClose=${onClose}
+    onClick=${(e) => e.target === ref.current && ref.current.close()}>
+    <div class="sheet-in">
+      <header class="sheet-head"><h2>${title}</h2>
+        <button class="btn-quiet" type="button" onClick=${() => ref.current.close()}>Schließen</button></header>
+      ${children}
+    </div>
+  </dialog>`;
+}
+
+export function Segments({ label, value, options, onChange }) {
+  return html`<div class="segments" role="radiogroup" aria-label=${label}>
+    ${options.map(([v, text, disabled]) => html`<button key=${v} type="button" role="radio" aria-checked=${v === value} disabled=${disabled} onClick=${() => onChange(v)}>${text}</button>`)}
+  </div>`;
+}
+
+export function Stepper({ label, value, min, max, onChange, unit = '°', steps = [1, 5] }) {
+  const set = (v) => onChange(Math.min(max, Math.max(min, Math.round(v * 10) / 10)));
+  const [s, l] = steps;
+  return html`<div class="stepper" role="group" aria-label=${label}>
+    <button type="button" aria-label=${`${label} ${l} weniger`} onClick=${() => set(value - l)}>−${l}</button>
+    <button type="button" aria-label=${`${label} ${s} weniger`} onClick=${() => set(value - s)}>−${s}</button>
+    <label><input type="number" inputmode="decimal" aria-label=${label} value=${value} min=${min} max=${max}
+      onChange=${(e) => { const v = e.target.valueAsNumber; if (Number.isFinite(v)) set(v); e.target.value = Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : value; }} /><span>${unit}</span></label>
+    <button type="button" aria-label=${`${label} ${s} mehr`} onClick=${() => set(value + s)}>+${s}</button>
+    <button type="button" aria-label=${`${label} ${l} mehr`} onClick=${() => set(value + l)}>+${l}</button>
+  </div>`;
+}
+
+const PATHS = {
+  grill: 'M12 3v9M12 12l5-4M5.6 18.4a9 9 0 1 1 12.8 0',
+  pit: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5',
+  verlauf: 'M4 4v16h16M7.5 15l4-5 3 2.5L20 6',
+  geraet: 'M7 3h10v18H7zM10 7h4M10 11h4M11.5 17.5h1',
+};
+export const Icon = ({ name }) => html`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d=${PATHS[name]} /></svg>`;

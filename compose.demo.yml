@@ -1,0 +1,14 @@
+# Ausprobieren ohne Grill: docker compose -f compose.yml -f compose.demo.yml up -d --build
+services:
+  app:
+    environment:
+      WLANTHERMO_URL: http://simulator:8081
+      WLANTHERMO_PASSWORD: ""
+      MQTT_URL: ""
+      INFLUX_DATABASE: glutpilot_demo
+  simulator:
+    image: glutpilot:latest
+    command: node simulator/simulator.js
+    healthcheck: { disable: true }
+    environment:
+      SIM_SPEED: "20"

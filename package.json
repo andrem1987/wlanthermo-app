@@ -1,0 +1,23 @@
+{
+  "name": "glutpilot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mobile Web-App für WLANThermo (MQTT + HTTP-API) mit Verlauf in InfluxDB",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "simulator": "node simulator/simulator.js",
+    "test": "node --test --test-force-exit test/*.test.js"
+  },
+  "dependencies": {
+    "@fastify/static": "^11.0.0",
+    "@fontsource-variable/archivo": "^5.3.1",
+    "fastify": "^5.12.10",
+    "htm": "^3.1.1",
+    "mqtt": "^5.18.1",
+    "uplot": "^1.6.32"
+  }
+}

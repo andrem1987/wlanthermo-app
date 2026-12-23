@@ -1,0 +1,83 @@
+import { html, render, useEffect, useRef, useState } from '/vendor/preact.js';
+import { chime, clock, unlockAudio, useToast } from './lib.js';
+import { Icon } from './parts.js';
+import { CookDetail, DeviceView, Grill, History, Pitmaster, Probe } from './views.js';
+
+const TABS = [['', 'grill', 'Grill'], ['pitmaster', 'pit', 'Pitmaster'], ['verlauf', 'verlauf', 'Verlauf'], ['geraet', 'geraet', 'Gerät']];
+const parse = () => location.hash.replace(/^#\/?/, '').split('/');
+
+function useLive() {
+  const [state, set] = useState(null);
+  const [link, setLink] = useState(true);
+  useEffect(() => {
+    let es;
+    const open = () => {
+      es?.close();
+      es = new EventSource('/api/events');
+      es.onmessage = (e) => { set(JSON.parse(e.data)); setLink(true); };
+      es.onerror = () => { setLink(false); if (es.readyState === 2) setTimeout(open, 5000); };
+    };
+    open();
+    // Handys frieren Tabs ein; beim Zurückkehren frisch verbinden.
+    const back = () => document.visibilityState === 'visible' && open();
+    document.addEventListener('visibilitychange', back);
+    return () => { es.close(); document.removeEventListener('visibilitychange', back); };
+  }, []);
+  return [state, link];
+}
+
+function useReadyAlert(state) {
+  const [open, setOpen] = useState([]);
+  const seen = useRef(null);
+  useEffect(() => {
+    if (!state) return;
+    const ready = state.cooks.filter((c) => c.reachedAt);
+    if (seen.current === null) { seen.current = new Set(ready.map((c) => c.id)); return; }
+    const fresh = ready.filter((c) => !seen.current.has(c.id));
+    seen.current = new Set(ready.map((c) => c.id));
+    setOpen((o) => [...o.filter((x) => ready.some((c) => c.id === x.id)), ...fresh]);
+    if (fresh.length) chime();
+  }, [state]);
+  return [open, (id) => setOpen((o) => o.filter((c) => c.id !== id))];
+}
+
+function App() {
+  const [state, link] = useLive();
+  const [route, setRoute] = useState(parse);
+  const [note, closeNote] = useToast();
+  const [ready, dismiss] = useReadyAlert(state);
+  useEffect(() => {
+    const go = () => { setRoute(parse()); scrollTo(0, 0); };
+    addEventListener('hashchange', go);
+    addEventListener('pointerdown', unlockAudio, { once: true });
+    return () => removeEventListener('hashchange', go);
+  }, []);
+
+  const [page, arg] = route;
+  const tab = page === 'fuehler' ? '' : page;
+  const probe = page === 'fuehler' && state?.channels.find((c) => c.number === Number(arg));
+  const title = probe ? (state.cooks.find((c) => c.channel === probe.number)?.name ?? probe.name) : (TABS.find(([p]) => p === tab)?.[2] ?? 'Glutpilot');
+  const parent = page === 'fuehler' ? '#/' : page === 'verlauf' && arg ? '#/verlauf' : null;
+
+  let view;
+  if (!state) view = html`<p class="empty">Verbindung wird aufgebaut …</p>`;
+  else if (page === 'geraet') view = html`<${DeviceView} state=${state} />`;
+  else if (!state.system) view = html`<div class="empty"><p>Noch keine Daten vom WLANThermo.</p><p>Unter <a href="#/geraet">Gerät</a> siehst du, welche Verbindung fehlt.</p></div>`;
+  else if (page === 'fuehler') view = html`<${Probe} key=${arg} state=${state} number=${Number(arg)} />`;
+  else if (page === 'pitmaster') view = html`<${Pitmaster} state=${state} />`;
+  else if (page === 'verlauf') view = arg ? html`<${CookDetail} state=${state} id=${arg} />` : html`<${History} state=${state} />`;
+  else view = html`<${Grill} state=${state} />`;
+
+  const problem = !link ? 'Keine Verbindung zum Glutpilot-Server. Die Anzeige ist nicht aktuell.'
+    : state?.system && !state.online ? `WLANThermo nicht erreichbar. Letzte Werte von ${clock(state.lastData)}.` : null;
+  return html`
+    <header class="top">${parent && html`<a class="back" href=${parent} aria-label="Zurück"><svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></a>`}<h1>${title}</h1>
+      ${state?.system?.soc !== null && state?.system && html`<span class="battery">Akku ${state.system.soc} %</span>`}</header>
+    ${problem && html`<p class="problem" role="alert">${problem}</p>`}
+    ${ready.map((c) => html`<div key=${c.id} class="readybar" role="alert"><a href=${`#/fuehler/${c.channel}`}>${c.name} hat ${Math.round(c.target)}° erreicht</a><button type="button" onClick=${() => dismiss(c.id)}>Verstanden</button></div>`)}
+    <main class=${problem ? 'stale' : ''}>${view}</main>
+    <nav class="tabs" aria-label="Bereiche">${TABS.map(([p, icon, text]) => html`<a key=${p} href=${`#/${p}`} aria-current=${p === tab ? 'page' : null}><${Icon} name=${icon} />${text}</a>`)}</nav>
+    ${note && html`<div class=${`toast ${note.kind}`} role="status" onClick=${closeNote}>${note.text}</div>`}`;
+}
+
+render(html`<${App} />`, document.getElementById('app'));

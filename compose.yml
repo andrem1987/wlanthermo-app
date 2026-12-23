@@ -1,0 +1,48 @@
+name: glutpilot
+
+services:
+  app:
+    build: .
+    image: glutpilot:latest
+    restart: unless-stopped
+    user: "1000:1000"
+    ports:
+      - "${APP_PORT:-8080}:8080"
+      - "${CLOUD_PORT:-8090}:8090"
+    environment:
+      TZ: Europe/Berlin
+      WLANTHERMO_URL: ${WLANTHERMO_URL:-}
+      WLANTHERMO_USER: ${WLANTHERMO_USER:-admin}
+      WLANTHERMO_PASSWORD: ${WLANTHERMO_PASSWORD:-}
+      WLANTHERMO_POLL_SECONDS: ${WLANTHERMO_POLL_SECONDS:-5}
+      MQTT_URL: ${MQTT_URL:-}
+      MQTT_USER: ${MQTT_USER:-}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-}
+      MQTT_DEVICE: ${MQTT_DEVICE:-}
+      APP_USER: ${APP_USER:-grill}
+      APP_PASSWORD: ${APP_PASSWORD:-}
+      CLOUD_PUBLIC_URL: ${CLOUD_PUBLIC_URL:-}
+      CLOUD_DISPLAY_PORT: ${CLOUD_PORT:-8090}
+      INFLUX_URL: ${INFLUX_URL:-}
+      INFLUX_DATABASE: ${INFLUX_DATABASE:-wlanthermo}
+      INFLUX_TOKEN: ${INFLUX_TOKEN:-}
+      INFLUX_USER: ${INFLUX_USER:-}
+      INFLUX_PASSWORD: ${INFLUX_PASSWORD:-}
+      INFLUX_WRITE_SECONDS: ${INFLUX_WRITE_SECONDS:-10}
+    volumes:
+      - ./data:/data
+
+  # Nur im internen Docker-Netz erreichbar, deshalb ohne Token.
+  influxdb:
+    image: influxdb:3-core
+    profiles: [influx]
+    restart: unless-stopped
+    command:
+      - influxdb3
+      - serve
+      - --node-id=glutpilot
+      - --object-store=file
+      - --data-dir=/var/lib/influxdb3/data
+      - --without-auth
+    volumes:
+      - ./influx:/var/lib/influxdb3/data
