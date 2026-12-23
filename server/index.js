@@ -40,7 +40,8 @@ export async function createApp(cfg) {
     version: assets.version,
     release,
     online: device.online,
-    lastData: device.lastData || null,
+    presence: device.presence,
+    lastData: device.lastData || device.lastSeen?.at || null,
     via: device.via ?? null,
     controllable: device.controllable,
     protected: Boolean(cfg.app.password),
@@ -67,11 +68,24 @@ export async function createApp(cfg) {
       for (const c of clients) c.write(msg);
     }, 300);
   };
-  const timers = setInterval(() => { if (cooks.tick()) push(); }, 5000);
+  const timers = setInterval(() => { if ([cooks.tick(), cooks.watchPresence(device.presence)].some(Boolean)) push(); }, 5000);
   const beat = setInterval(() => { for (const c of clients) c.write(': ping\n\n'); }, 20_000);
 
+  // Zuletzt gesehen auch über einen Neustart der App hinweg wissen.
+  device.lastSeen = store.data.lastSeen ?? null;
+  const keepSeen = (force) => {
+    if (!device.lastSeen || (!force && device.lastSeen.at - (store.data.lastSeen?.at ?? 0) < 600_000)) return;
+    store.data.lastSeen = device.lastSeen;
+    store.save().catch((e) => app.log.warn(e.message));
+  };
+  device.on('data', () => keepSeen(false));
   device.on('data', (d) => { cooks.onData(d); influx.record(d); push(); });
   device.on('status', push);
+  device.on('presence', (state) => {
+    app.log.info(`WLANThermo: ${state}`);
+    if (state === 'offline') keepSeen(true);
+    push();
+  });
 
   const cloud = createCloudServer({ settings: () => store.data.settings.cloud, onData: (raw, i) => device.pushCloud(raw, i), log: app.log });
 

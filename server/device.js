@@ -17,7 +17,9 @@ export class Device extends EventEmitter {
     this.host = cfg.mqtt.device;
     this.lock = Promise.resolve();
     this.route = 0;
-    this.http = { enabled: cfg.http.urls.length > 0, ok: null, error: '', lastOk: 0 };
+    this.startedAt = Date.now();
+    this.lastSeen = null; // { at, soc, charge }, überdauert Neustarts, siehe index.js
+    this.http = { enabled: cfg.http.urls.length > 0, ok: null, error: '', lastOk: 0, fails: 0 };
     this.cloud = { lastMessage: 0, interval: 30 };
     this.mqtt = { enabled: Boolean(cfg.mqtt.url), connected: false, lastMessage: 0, error: '' };
   }
@@ -26,8 +28,8 @@ export class Device extends EventEmitter {
     if (this.http.enabled) this.#poll();
     if (this.mqtt.enabled) this.#connectMqtt();
     this.staleTimer = setInterval(() => {
-      const on = this.online;
-      if (on !== this.wasOnline) { this.wasOnline = on; this.emit('status'); }
+      const now = this.presence.state;
+      if (now !== this.wasState) { this.wasState = now; this.emit('presence', now); }
     }, 2000);
   }
 
@@ -45,16 +47,35 @@ export class Device extends EventEmitter {
 
   get #httpDown() { return this.http.ok === false && this.mqtt.connected; }
 
-  get #mqttStale() { return Math.max(3 * (this.info?.mqttInterval ?? 30) * 1000, 90_000); }
+  get #mqttEvery() { return (this.info?.mqttInterval ?? 30) * 1000; }
 
-  get staleMs() {
-    if (this.via === 'cloud') return Math.max(3 * this.cloud.interval * 1000, 90_000);
-    if (this.http.enabled && this.http.ok) return Math.max(6 * this.cfg.http.pollMs, 30_000);
-    return this.#mqttStale;
+  /** So lange darf MQTT schweigen. Kürzer, wenn auch die HTTP-API nicht mehr antwortet. */
+  get #mqttStale() {
+    return this.http.enabled && this.http.fails >= 3 ? 1.3 * this.#mqttEvery + 10_000 : Math.max(2 * this.#mqttEvery + 10_000, 40_000);
   }
 
+  /** Meldet sich das Gerät noch auf mindestens einem Weg? */
   get online() {
-    return this.data !== null && Date.now() - this.lastData < this.staleMs;
+    const now = Date.now();
+    if (this.data === null) return false;
+    if (this.http.enabled && this.http.fails < 3 && now - this.lastData < 3 * this.cfg.http.pollMs + 8000) return true;
+    if (now - this.mqtt.lastMessage < this.#mqttStale) return true;
+    return now - this.cloud.lastMessage < Math.max(2.5 * this.cloud.interval * 1000, 70_000);
+  }
+
+  /**
+   * Zustand für die Anzeige. Ausgeschaltet und ohne WLAN sind von außen nicht zu unterscheiden,
+   * ein zuletzt fast leerer Akku spricht aber deutlich für ersteres.
+   */
+  get presence() {
+    const seen = this.lastSeen;
+    if (this.online) return { state: 'online' };
+    if (!this.data && Date.now() - this.startedAt < 15_000) return { state: 'waiting' };
+    let cause = 'off';
+    if (!this.http.enabled && !this.mqtt.enabled) cause = 'setup';
+    else if (!this.http.enabled && !this.mqtt.connected) cause = 'broker';
+    else if (seen && seen.soc !== null && seen.soc <= 10 && !seen.charge) cause = 'battery';
+    return { state: 'offline', cause, since: seen?.at ?? null, soc: seen?.soc ?? null };
   }
 
   // ---- Lesen ----
@@ -62,8 +83,8 @@ export class Device extends EventEmitter {
   #setData(raw, via) {
     this.data = parseData(raw);
     this.lastData = Date.now();
+    this.lastSeen = { at: this.lastData, soc: this.data.system.soc, charge: this.data.system.charge };
     this.via = via;
-    this.wasOnline = true;
     this.emit('data', this.data, via);
   }
 
@@ -102,12 +123,12 @@ export class Device extends EventEmitter {
     const was = this.http.ok;
     try {
       this.#setData(await this.#get('/data'), 'http');
-      Object.assign(this.http, { ok: true, error: '', lastOk: Date.now() });
+      Object.assign(this.http, { ok: true, error: '', lastOk: Date.now(), fails: 0 });
       if (!this.info || Date.now() - (this.infoAt ?? 0) > 300_000) await this.#readInfoHttp();
     } catch (e) {
       if (!last) return false;
       const why = e.cause?.code ?? (e.name === 'TimeoutError' ? 'keine Antwort' : e.message);
-      Object.assign(this.http, { ok: false, error: `HTTP-API nicht erreichbar (${why})` });
+      Object.assign(this.http, { ok: false, fails: this.http.fails + 1, error: `HTTP-API nicht erreichbar (${why})` });
       if (was !== false) this.log.warn(this.http.error);
     }
     if (was !== this.http.ok) this.emit('status');

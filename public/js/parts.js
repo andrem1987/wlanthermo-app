@@ -1,5 +1,5 @@
-import { html, useEffect, useRef } from '../vendor/preact.js';
-import { deg, meatColor } from './lib.js';
+import { html, useEffect, useRef, useState } from '../vendor/preact.js';
+import { clock, day, deg, duration, meatColor } from './lib.js';
 
 const R = 90, A0 = 220, SWEEP = 280; // Öffnung unten
 const pt = (a, r = R) => [100 + r * Math.sin((a * Math.PI) / 180), 100 - r * Math.cos((a * Math.PI) / 180)];
@@ -93,6 +93,26 @@ export function Battery({ soc, charging }) {
   return html`<span class=${`battery ${charging ? 'is-charging' : v <= 20 ? 'is-low' : ''}`} role="img" aria-label=${label} title=${label}>
     <span class="battery-case" aria-hidden="true"><i style=${{ width: `${v}%` }}></i>
       <span>${charging && html`<svg viewBox="0 0 10 16"><path d="M6 0 0 9h4l-1 7 7-10H5.5z" /></svg>`}${v} %</span></span></span>`;
+}
+
+const OFF_ICON = html`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M7.200 6.200a8 8 0 1 0 9.600 0" /></svg>`;
+export const OfflinePill = () => html`<span class="off-pill" role="status">${OFF_ICON}Offline</span>`;
+
+const CAUSES = {
+  off: ['WLANThermo ist aus oder offline', 'Es ist ausgeschaltet oder hat keine WLAN-Verbindung. Sobald es sich meldet, geht es hier von selbst weiter.'],
+  battery: ['Akku vermutlich leer', 'Schließ das WLANThermo ans Ladekabel an. Sobald es sich meldet, geht es hier von selbst weiter.'],
+  broker: ['MQTT-Broker nicht erreichbar', 'Die App erreicht den Broker nicht. Ob das WLANThermo läuft, ist deshalb unbekannt.'],
+  setup: ['Noch kein WLANThermo eingerichtet', 'Trage WLANTHERMO_URL oder MQTT_URL in der .env ein.'],
+};
+/** Statt alter Temperaturen: Zustand, zuletzt gesehen und eine Schaltfläche zum Prüfen. */
+export function OfflineCard({ presence, now, onCheck }) {
+  const [title, text] = CAUSES[presence.cause] ?? CAUSES.off;
+  const [busy, setBusy] = useState(false);
+  const check = async () => { setBusy(true); try { await onCheck(); } finally { setBusy(false); } };
+  return html`<section class="offline"><span class="offline-sign">${OFF_ICON}</span><h2>${title}</h2><p>${text}</p>
+    ${presence.since && html`<p class="offline-seen">Zuletzt gesehen ${now - presence.since > 72_000_000 ? `${day(presence.since)}, ` : ''}${clock(presence.since)}, vor ${duration(now - presence.since)}${presence.soc !== null ? `, Akku ${presence.soc} %` : ''}</p>`}
+    ${presence.cause !== 'setup' && html`<button class="btn btn-second" type="button" disabled=${busy} onClick=${check}>${busy ? 'Wird geprüft …' : 'Jetzt prüfen'}</button>`}
+  </section>`;
 }
 
 const PATHS = {

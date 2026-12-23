@@ -43,6 +43,12 @@ Unter „Gargut“ lassen sich alle Kategorien und Gargüter ändern, ergänzen,
 
 Die Symbole stammen aus [Lucide](https://lucide.dev) (ISC) und [Tabler Icons](https://tabler.io/icons) (MIT), einige sind selbst gezeichnet. Lizenztexte: [docs/ICONS-LICENSES.md](docs/ICONS-LICENSES.md).
 
+## Ausgeschaltet oder offline
+
+Meldet sich das WLANThermo nicht mehr, zeigt die App das nach etwa 10 bis 35 Sekunden an, nur mit MQTT nach gut einer Minute und über die eigene Cloud nach etwa 75 Sekunden. Ausgeschaltet und ohne WLAN lassen sich von außen nicht unterscheiden. War der Akku zuletzt bei höchstens 10 %, vermutet die App einen leeren Akku.
+
+Während eines Garvorgangs kommt nach zwei Minuten Ausfall eine Meldung, sonst nicht.
+
 ## Garraumfühler
 
 Kanal öffnen, „Fühler einstellen“, „Misst den Garraum“. Beliebig viele Kanäle sind möglich, jeder mit freiem Namen (bis 30 Zeichen), Min und Max. Sie stehen oben auf der Startseite und sind bei Garvorgängen für die Restzeit wählbar.

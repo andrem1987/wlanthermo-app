@@ -1,6 +1,6 @@
 import { html, render, useEffect, useRef, useState } from '../vendor/preact.js';
 import { api, chime, clock, toast, unlockAudio, useToast } from './lib.js';
-import { Battery, Icon } from './parts.js';
+import { Battery, Icon, OfflineCard, OfflinePill } from './parts.js';
 import { PresetsView } from './presets.js';
 import { PullArea } from './pull.js';
 import { CookDetail, DeviceView, Grill, History, Pitmaster, Probe } from './views.js';
@@ -38,7 +38,7 @@ function useLive() {
       take(d);
       if (!link) connect.current();
       dispatchEvent(new Event('app-refresh'));
-      if (!d.online) toast('Das WLANThermo antwortet nicht', 'error');
+      if (!d.online) toast('Das WLANThermo antwortet nicht');
     } catch (e) { toast(e.message, 'error'); }
     await pause;
   };
@@ -113,25 +113,27 @@ function App() {
   const title = probe ? (state.cooks.find((c) => c.channel === probe.number)?.name ?? probe.name) : (TABS.find(([p]) => p === tab)?.[2] ?? 'wlanthermo-app');
   const parent = page === 'fuehler' ? '#/' : page === 'verlauf' && arg ? '#/verlauf' : null;
 
+  const offline = state?.presence.state === 'offline';
   let view;
   if (!state) view = html`<p class="empty">Verbindung wird aufgebaut …</p>`;
   else if (page === 'gargut') view = html`<${PresetsView} data=${presets} unit=${state.system?.unit ?? 'C'} onSaved=${setPresets} />`;
   else if (page === 'geraet') view = html`<${DeviceView} state=${state} />`;
-  else if (!state.system) view = html`<div class="empty"><p>Noch keine Daten vom WLANThermo.</p><p>Unter <a href="#/geraet">Gerät</a> siehst du, welche Verbindung fehlt.</p></div>`;
+  else if (page === 'verlauf') view = arg ? html`<${CookDetail} state=${state} id=${arg} />` : html`<${History} state=${state} />`;
+  else if (state.presence.state === 'waiting') view = html`<p class="empty">Das WLANThermo wird gesucht …</p>`;
+  else if (offline && (!state.system || (page !== 'fuehler' && !state.cooks.length))) view = html`<${OfflineCard} presence=${state.presence} now=${state.now} onCheck=${refresh} />`;
   else if (page === 'fuehler') view = html`<${Probe} key=${arg} state=${state} number=${Number(arg)} />`;
   else if (page === 'pitmaster') view = html`<${Pitmaster} state=${state} />`;
-  else if (page === 'verlauf') view = arg ? html`<${CookDetail} state=${state} id=${arg} />` : html`<${History} state=${state} />`;
   else view = html`<${Grill} state=${state} />`;
 
   const problem = !link ? 'Keine Verbindung zum Server der App. Die Anzeige ist nicht aktuell.'
-    : state?.system && !state.online ? `WLANThermo nicht erreichbar. Letzte Werte von ${clock(state.lastData)}.` : null;
+    : offline && state.system && (page === 'fuehler' || (state.cooks.length > 0 && ['', 'pitmaster'].includes(page))) ? `WLANThermo ist aus oder offline. Werte von ${clock(state.lastData)}.` : null;
   return html`
     <header class="top">${parent && html`<a class="back" href=${parent} aria-label="Zurück"><svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></a>`}<h1>${title}</h1>
-      ${state?.system?.soc !== null && state?.system && html`<${Battery} soc=${state.system.soc} charging=${state.system.charge} />`}</header>
+      ${offline ? html`<${OfflinePill} />` : state?.system?.soc !== null && state?.system && html`<${Battery} soc=${state.system.soc} charging=${state.system.charge} />`}</header>
     <div class="notices">
     ${stale && html`<div class="updatebar" role="status"><span>Neue Version verfügbar</span><button type="button" onClick=${() => location.reload()}>Aktualisieren</button></div>`}
-    ${problem && html`<p class="problem" role="alert">${problem}</p>`}
-    ${events.map((e) => html`<div key=${e.id} class=${`eventbar ev-${e.kind}`} role="alert"><a href=${`#/fuehler/${e.channel}`}>${e.text}<small>${clock(e.at)}</small></a><button type="button" onClick=${() => dismiss(e.id)}>Verstanden</button></div>`)}
+    ${problem && !(link && events.some((e) => e.kind === 'offline')) && html`<p class="problem" role="alert">${problem}</p>`}
+    ${events.map((e) => html`<div key=${e.id} class=${`eventbar ev-${e.kind}`} role="alert"><a href=${e.channel ? `#/fuehler/${e.channel}` : '#/'}>${e.text}<small>${clock(e.at)}</small></a><button type="button" onClick=${() => dismiss(e.id)}>Verstanden</button></div>`)}
     </div>
     <${PullArea} className=${problem ? 'stale' : ''} onRefresh=${refresh}>${view}</${PullArea}>
     <nav class="tabs" aria-label="Bereiche">${TABS.map(([p, icon, text]) => html`<a key=${p} href=${`#/${p}`} aria-current=${p === tab ? 'page' : null}><${Icon} name=${icon} />${text}</a>`)}</nav>

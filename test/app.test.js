@@ -176,4 +176,13 @@ describe('App', () => {
     const r = await call(ctx.app, 'POST', '/api/pitmasters/0', { typ: 'off' });
     assert.equal(r.statusCode, 503);
   });
+  test('ausgeschaltetes Gerät wird erkannt, auch nach einem Neustart der App', async () => {
+    await wait(() => ctx.device.presence.state === 'offline', 20_000);
+    const s = (await call(ctx.app, 'GET', '/api/state')).json();
+    assert.equal(s.presence.cause, 'off');
+    assert.equal(s.presence.soc, 82);
+    assert.equal(s.controllable, false);
+    await wait(() => ctx.store.data.lastSeen);
+    assert.equal(ctx.store.data.lastSeen.soc, 82);
+  });
 });

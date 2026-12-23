@@ -15,7 +15,7 @@ export class Store {
     await mkdir(this.dir, { recursive: true });
     try {
       const d = JSON.parse(await readFile(this.file, 'utf8'));
-      this.data = { settings: { ...this.data.settings, ...d.settings, cloud: { ...this.data.settings.cloud, ...d.settings?.cloud } }, cooks: d.cooks ?? [], presets: d.presets ?? null };
+      this.data = { settings: { ...this.data.settings, ...d.settings, cloud: { ...this.data.settings.cloud, ...d.settings?.cloud } }, cooks: d.cooks ?? [], presets: d.presets ?? null, lastSeen: d.lastSeen ?? null };
     } catch (e) {
       if (e.code !== 'ENOENT') throw new Error(`${this.file} ist nicht lesbar: ${e.message}`);
     }

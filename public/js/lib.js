@@ -93,6 +93,7 @@ export function etaText(cook) {
     case 'plateau': return { main: 'Plateau', sub: 'Temperatur steigt gerade kaum' };
     case 'falling': return { main: 'Kühlt ab', sub: 'Temperatur fällt' };
     case 'tooCold': return { main: 'Garraum zu kühl', sub: 'Ziel ist so nicht erreichbar' };
+    case 'offline': return { main: 'Keine Messwerte', sub: 'WLANThermo ist offline' };
     default: return { main: 'Fühler fehlt', sub: 'keine Messwerte' };
   }
 }

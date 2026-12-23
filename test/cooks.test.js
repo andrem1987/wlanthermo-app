@@ -103,3 +103,17 @@ test('Garraum für die Restzeit: erster Garraumfühler, "Keiner" gilt wirklich',
   await cooks.update(c.id, { ambientChannel: 0 });
   assert.equal(cooks.viewOf(c).ambient, null);
 });
+
+test('Ausfall wird nur bei laufendem Garvorgang gemeldet, erst nach zwei Minuten und nur einmal', async () => {
+  const { cooks, kinds } = setup();
+  const off = { state: 'offline', since: 1e12 };
+  assert.equal(cooks.watchPresence(off, 1e12 + 5 * M), false, 'niemand grillt');
+  await cooks.create({ channel: 2, target: 90, name: 'Brisket' });
+  assert.equal(cooks.watchPresence(off, 1e12 + M), false, 'kurzer Aussetzer');
+  assert.equal(cooks.watchPresence(off, 1e12 + 3 * M), true);
+  assert.equal(cooks.watchPresence(off, 1e12 + 4 * M), false);
+  assert.match(cooks.events[0].text, /Brisket wird nicht mehr/);
+  assert.equal(cooks.watchPresence({ state: 'online' }, 1e12 + 12 * M), true);
+  assert.deepEqual(kinds(), ['alert']);
+  assert.match(cooks.events[0].text, /etwa 12 Min/);
+});

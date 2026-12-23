@@ -83,6 +83,26 @@ export class Cooks {
     if (dirty) this.store.save();
   }
 
+  /**
+   * Meldet einen Ausfall nur, wenn gerade etwas gart: Wer nach dem Grillen ausschaltet, will nichts hören.
+   * Kurze Aussetzer unter zwei Minuten bleiben still.
+   */
+  watchPresence(presence, now = Date.now()) {
+    if (presence.state === 'online') {
+      if (!this.outage) return false;
+      const min = Math.max(1, Math.round((now - this.outage) / MIN));
+      this.outage = null;
+      this.events = this.events.filter((e) => e.kind !== 'offline');
+      this.#emit({ channel: null }, 'alert', `WLANThermo ist wieder da, es fehlen etwa ${min} Min Messwerte`, now);
+      return true;
+    }
+    if (presence.state !== 'offline' || this.outage || !this.active.length || !presence.since || now - presence.since < 2 * MIN) return false;
+    this.outage = presence.since;
+    const n = this.active.length;
+    this.#emit({ channel: null }, 'offline', `WLANThermo ist offline, ${n === 1 ? `${this.active[0].name} wird` : `${n} Garvorgänge werden`} nicht mehr überwacht`, now);
+    return true;
+  }
+
   /** Zeitgesteuertes auch dann prüfen, wenn gerade keine Messwerte kommen. true = etwas ist passiert. */
   tick(now = Date.now()) {
     const dirty = this.#alerts(now, false);
@@ -160,6 +180,7 @@ export class Cooks {
   }
 
   #eta(cook, now) {
+    if (!this.device.online) return { state: 'offline' };
     const current = this.#temp(cook.channel);
     if (current === null) return { state: 'none' };
     return estimate(this.buffer.get(cook.channel) ?? [], pullTemp(cook), this.ambientChannel(cook)?.temp ?? null, { now, current, unit: this.device.data.system.unit });
