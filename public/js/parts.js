@@ -21,7 +21,7 @@ export function Dial({ temp, target, start, ambient, tone, done, unit, large }) 
       ${f > 0.004 && html`<path d=${arc(f)} class="dial-fill" />`}
     </svg>
     <div class=${`dial-text ${core ? 'on-meat' : ''}`} aria-hidden="true">
-      <span class=${`dial-temp ${temp >= 99.95 ? 'three' : ''}`}>${temp === null ? '–' : temp.toFixed(large ? 1 : 0).replace('.', ',')}<i>°</i></span>
+      <span class=${`dial-temp ${temp >= 99.95 ? 'three' : ''}`}>${temp === null ? '–' : temp.toFixed(large ? 1 : 0).replace('.', ',')}${temp !== null && html`<i>°</i>`}</span>
       ${large && target && html`<span class="dial-pair">
         <span><b>${deg(target)}</b>Ziel</span>
         ${ambient !== null && ambient !== undefined && html`<span><b>${deg(ambient)}</b>Garraum</span>`}
@@ -29,6 +29,10 @@ export function Dial({ temp, target, start, ambient, tone, done, unit, large }) 
     </div>
   </div>`;
 }
+
+/** Freier Kanal: leerer Ring in der Kanalfarbe mit der Kanalnummer. */
+export const Slot = ({ number, color }) => html`<svg class="slot-ring" viewBox="0 0 200 200" role="img" aria-label=${`Kanal ${number}`}>
+  <path d=${arc(1)} style=${{ stroke: color }} /><text x="100" y="104" aria-hidden="true">${number}</text></svg>`;
 
 export function Sheet({ title, onClose, children }) {
   const ref = useRef();

@@ -3,7 +3,7 @@ import { HistoryChart, useHistory } from './chart.js';
 import { EditChannel, EditCook, StartCook } from './cook.js';
 import { api, chime, clock, command, day, deg, duration, etaText, readable, toast, unlockAudio, useBusy } from './lib.js';
 import { toneOf } from './meats.js';
-import { Dial, Segments, Stepper } from './parts.js';
+import { Dial, Segments, Slot, Stepper } from './parts.js';
 
 const HOUR = 3_600_000;
 const colorMap = (s) => Object.fromEntries(s.channels.map((c) => [c.number, c.color]));
@@ -44,7 +44,10 @@ export function Grill({ state }) {
           ${outOfRange(c) && !k?.reachedAt && html`<span class="warn">${c.temp >= c.max ? `Über ${deg(c.max)}` : `Unter ${deg(c.min)}`}</span>`}
         </span></a></li>`;
     })}</ul>
-    ${off.length > 0 && html`<p class="unplugged">Nicht gesteckt: ${off.map((c, i) => html`${i ? ', ' : ''}<a href=${`#/fuehler/${c.number}`}>${c.name}</a>`)}</p>`}`;
+    ${off.length > 0 && html`<section class="free"><h2>Nicht gesteckt</h2>
+      <ul class="slots">${off.map((c) => html`<li key=${c.number}><a class="slot" href=${`#/fuehler/${c.number}`}>
+        <${Slot} number=${c.number} color=${readable(c.color)} />
+        <span class="slot-name">${c.name}</span></a></li>`)}</ul></section>`}`;
 }
 
 // ---------- Einzelner Fühler ----------
@@ -74,11 +77,12 @@ export function Probe({ state, number }) {
     <div class="detail-top">
       <${Dial} large temp=${c.temp} target=${cook?.target ?? pm?.set} start=${cook?.startTemp} ambient=${amb?.temp ?? null} tone=${toneOf(cook?.meat)} done=${Boolean(cook?.reachedAt)} unit=${state.system.unit} />
       ${cook && html`<p class=${`eta ${cook.reachedAt ? 'ready' : ''}`}><strong>${eta.main}</strong>${eta.sub}</p>`}
-      ${pm && !cook && html`<p class="eta"><strong>Garraum</strong>Pitmaster regelt auf ${deg(pm.set)}</p>`}
+      ${c.temp === null && !cook && html`<p class="eta"><strong>Kein Fühler gesteckt</strong>Einstecken, dann erscheinen hier die Messwerte</p>`}
+      ${pm && !cook && c.temp !== null && html`<p class="eta"><strong>Garraum</strong>Pitmaster regelt auf ${deg(pm.set)}</p>`}
       <div class="actions">
         ${cook ? html`<button class="btn" type="button" onClick=${() => setSheet('cook')}>Ziel ändern</button>
             <button class="btn btn-second" type="button" disabled=${busy} onClick=${finish}>Beenden</button>`
-          : html`<button class="btn" type="button" disabled=${c.temp === null || !state.online} onClick=${() => setSheet('start')}>Garvorgang starten</button>`}
+          : c.temp !== null && html`<button class="btn" type="button" disabled=${!state.online} onClick=${() => setSheet('start')}>Garvorgang starten</button>`}
         <button class="btn btn-second" type="button" disabled=${!state.controllable} onClick=${() => setSheet('channel')}>Fühler einstellen</button>
       </div>
     </div>
