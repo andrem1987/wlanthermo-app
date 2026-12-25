@@ -65,6 +65,8 @@ Min und Max sind die Kanalgrenzen des WLANThermo. Die App meldet sich erst, wenn
 | MQTT, nur im Heimnetz oder VPN | alles | ja | `MQTT_URL`, Zugangsdaten; am WLANThermo unter IoT denselben Broker eintragen |
 | Eigene Cloud | nur Temperaturen und Alarmgrenzen | nein | in der App unter „Gerät“ einschalten |
 
+Die App nimmt immer den besten erreichbaren Weg: zuerst die HTTP-API, dann MQTT, erst danach die eigene Cloud. Auf die Cloud wechselt sie, wenn beide direkten Wege ausbleiben, und zeigt dann oben „Cloud“ an. Antwortet ein direkter Weg wieder, wechselt sie von selbst zurück.
+
 Sind HTTP und MQTT eingerichtet, steuert die App über HTTP und weicht auf MQTT aus. Unter „Gerät“ lässt sich ein Weg fest wählen. Nach jedem Befehl liest die App den Wert zurück und meldet, ob er übernommen wurde.
 
 ## Von unterwegs

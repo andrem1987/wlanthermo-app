@@ -98,6 +98,10 @@ export function Battery({ soc, charging }) {
 const OFF_ICON = html`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M7.200 6.200a8 8 0 1 0 9.600 0" /></svg>`;
 export const OfflinePill = () => html`<span class="off-pill" role="status">${OFF_ICON}Offline</span>`;
 
+/** Hinweis in der Kopfzeile: Das Gerät ist nur über die eigene Cloud verbunden. */
+export const CloudPill = () => html`<a class="cloud-pill" href="#/geraet" aria-label="Verbunden über die eigene Cloud, Gerät nicht steuerbar">
+  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.500h10a4.200 4.200 0 0 0 .600-8.350A6 6 0 0 0 6.100 9.600 4.500 4.500 0 0 0 7 18.500z" /></svg>Cloud</a>`;
+
 const CAUSES = {
   off: ['WLANThermo ist aus oder offline', 'Es ist ausgeschaltet oder hat keine WLAN-Verbindung. Sobald es sich meldet, geht es hier von selbst weiter.'],
   battery: ['Akku vermutlich leer', 'Schließ das WLANThermo ans Ladekabel an. Sobald es sich meldet, geht es hier von selbst weiter.'],

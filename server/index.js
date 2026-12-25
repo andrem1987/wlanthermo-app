@@ -41,6 +41,7 @@ export async function createApp(cfg) {
     release,
     online: device.online,
     presence: device.presence,
+    connection: device.connection,
     lastData: device.lastData || device.lastSeen?.at || null,
     via: device.via ?? null,
     controllable: device.controllable,

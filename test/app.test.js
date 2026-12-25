@@ -83,14 +83,24 @@ describe('Eigene Cloud', () => {
     assert.equal(sim.iot.CLon, false, 'offizielle Cloud aus');
     assert.equal(sim.iot.CCLurl, url);
   });
+  test('Heimnetz hat Vorrang, ein einzelner Aussetzer schaltet nicht auf Cloud um', async () => {
+    assert.equal(ctx.device.connection, 'http');
+    ctx.device.http.fails = 1;
+    ctx.device.http.ok = false;
+    await sim.pushCloud();
+    assert.notEqual(ctx.device.via, 'cloud');
+    assert.equal(ctx.device.data.pitmasters.length, 2);
+    await wait(() => ctx.device.http.ok);
+    assert.equal(ctx.device.connection, 'http');
+  });
   test('ohne Heimnetz kommen Werte weiter an, Steuern ist gesperrt', async () => {
     const push = sim.pushCloud;
     await sim.close();
-    await wait(() => ctx.device.http.ok === false);
+    await wait(() => ctx.device.http.fails >= 3, 20_000);
     sim.channels[1].temp = 77;
     assert.deepEqual(await push(), { status: 200, body: '{}' });
     const s = (await call(ctx.app, 'GET', '/api/state')).json();
-    assert.equal(s.via, 'cloud');
+    assert.equal(s.connection, 'cloud');
     assert.equal(s.online, true);
     assert.equal(s.controllable, false);
     assert.equal(s.channels[1].temp, 77);

@@ -302,6 +302,7 @@ export function DeviceView({ state }) {
         <${Link} name="InfluxDB" on=${influx.enabled} ok=${influx.ok} text=${!influx.enabled ? 'Nicht eingerichtet (INFLUX_URL)' : influx.ok ? 'Schreibt Messwerte' : influx.error ? `${influx.error}. ${influx.queued} Werte warten` : 'Wartet auf Messwerte'} />
       </ul>
       ${!state.protected && html`<p class="hint">Diese App ist ohne Passwort offen. Setze APP_PASSWORD, bevor du sie aus dem Internet erreichbar machst.</p>`}
+      ${state.connection === 'cloud' && html`<p class="note">HTTP-API und MQTT antworten nicht, deshalb nutzt die App gerade die eigene Cloud. Temperaturen und Garvorgänge laufen weiter, Pitmaster und Einstellungen am Gerät gehen erst wieder, wenn ein direkter Weg antwortet. Die App wechselt dann von selbst zurück.</p>`}
       <h3>Steuerbefehle senden über</h3>
       <${Segments} label="Steuerweg" value=${state.settings.transport} options=${[['auto', 'Automatisch'], ['http', 'HTTP-API', !http.enabled], ['mqtt', 'MQTT', !mqtt.enabled]]}
         onChange=${(t) => !busy && run(async () => { await api('PUT', '/settings', { transport: t }); toast('Steuerweg gespeichert'); })} />
@@ -313,7 +314,7 @@ export function DeviceView({ state }) {
         ${i && html`<div><dt>Modell</dt><dd>${i.model} ${i.hardware}</dd></div><div><dt>Firmware</dt><dd>${i.firmware}${i.update ? `, Update ${i.update} verfügbar` : ''}</dd></div>`}
         ${state.online && s?.soc !== null && s?.soc !== undefined && html`<div><dt>Akku</dt><dd>${s.soc} %${s.charge ? ', wird geladen' : ''}</dd></div>`}
         ${state.online && s?.rssi !== null && s?.rssi !== undefined && html`<div><dt>WLAN</dt><dd>${s.rssi} dBm</dd></div>`}
-        <div><dt>Zustand</dt><dd>${state.online ? 'Online' : state.presence.state === 'waiting' ? 'Wird gesucht' : 'Aus oder offline'}</dd></div>
+        <div><dt>Zustand</dt><dd>${state.online ? { http: 'Online über HTTP-API', mqtt: 'Online über MQTT', cloud: 'Online über eigene Cloud' }[state.connection] ?? 'Online' : state.presence.state === 'waiting' ? 'Wird gesucht' : 'Aus oder offline'}</dd></div>
         <div><dt>Letzte Messwerte</dt><dd>${state.lastData ? `${state.now - state.lastData > 72_000_000 ? `${day(state.lastData)}, ` : ''}${clock(state.lastData)}` : 'noch keine'}</dd></div>
       </dl>
       ${http.enabled && html`<p class="hint">PID-Werte, WLAN und Updates stellst du in der Weboberfläche des WLANThermo ein.</p>`}

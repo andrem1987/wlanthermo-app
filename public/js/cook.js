@@ -89,7 +89,6 @@ export function StartCook({ state, channel, preset, onClose }) {
       <label class="field">Name<input value=${name} maxlength="60" placeholder=${channel.name} onInput=${(e) => setName(e.target.value)} /></label>
       <${AmbientField} ...${{ state, channel: channel.number, value: ambient, onChange: setAmbient }} />
       <label class="check"><input type="checkbox" checked=${early} onChange=${(e) => setEarly(e.target.checked)} /><span>5 Minuten vorher Bescheid geben</span></label>
-      ${!state.controllable && html`<p class="hint">Das WLANThermo ist gerade nur über die eigene Cloud verbunden. Ziel, Restzeit und Meldungen laufen in der App, am Gerät selbst wird nichts eingestellt.</p>`}
       ${state.controllable && html`<label class="check"><input type="checkbox" checked=${alarm} onChange=${(e) => setAlarm(e.target.checked)} />
         <span>Alarm am WLANThermo setzen<small>Stellt die Obergrenze von ${channel.name} auf ${deg(pull)}. Das Gerät meldet sich dann auch ohne diese App.</small></span></label>`}
       <button class="btn" type="button" disabled=${busy} onClick=${start}>${busy ? 'Wird gestartet …' : 'Garvorgang starten'}</button>`}

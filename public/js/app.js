@@ -1,6 +1,6 @@
 import { html, render, useEffect, useRef, useState } from '../vendor/preact.js';
 import { api, chime, clock, toast, unlockAudio, useToast } from './lib.js';
-import { Battery, Icon, OfflineCard, OfflinePill } from './parts.js';
+import { Battery, CloudPill, Icon, OfflineCard, OfflinePill } from './parts.js';
 import { PresetsView } from './presets.js';
 import { PullArea } from './pull.js';
 import { CookDetail, DeviceView, Grill, History, Pitmaster, Probe } from './views.js';
@@ -129,7 +129,8 @@ function App() {
     : offline && state.system && (page === 'fuehler' || (state.cooks.length > 0 && ['', 'pitmaster'].includes(page))) ? `WLANThermo ist aus oder offline. Werte von ${clock(state.lastData)}.` : null;
   return html`
     <header class="top">${parent && html`<a class="back" href=${parent} aria-label="Zurück"><svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></a>`}<h1>${title}</h1>
-      ${offline ? html`<${OfflinePill} />` : state?.system?.soc !== null && state?.system && html`<${Battery} soc=${state.system.soc} charging=${state.system.charge} />`}</header>
+      <span class="top-state">${offline ? html`<${OfflinePill} />` : html`${state?.connection === 'cloud' && html`<${CloudPill} />`}
+        ${state?.system && state.system.soc !== null && html`<${Battery} soc=${state.system.soc} charging=${state.system.charge} />`}`}</span></header>
     <div class="notices">
     ${stale && html`<div class="updatebar" role="status"><span>Neue Version verfügbar</span><button type="button" onClick=${() => location.reload()}>Aktualisieren</button></div>`}
     ${problem && !(link && events.some((e) => e.kind === 'offline')) && html`<p class="problem" role="alert">${problem}</p>`}

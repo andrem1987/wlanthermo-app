@@ -28,6 +28,13 @@ export class Device extends EventEmitter {
     if (this.http.enabled) this.#poll();
     if (this.mqtt.enabled) this.#connectMqtt();
     this.staleTimer = setInterval(() => {
+      this.#useCloud();
+      const via = this.connection;
+      if (via !== this.wasVia) {
+        this.wasVia = via;
+        if (via) this.log.info(`WLANThermo verbunden über ${{ http: 'HTTP-API', mqtt: 'MQTT', cloud: 'eigene Cloud' }[via]}`);
+        this.emit('status');
+      }
       const now = this.presence.state;
       if (now !== this.wasState) { this.wasState = now; this.emit('presence', now); }
     }, 2000);
@@ -88,13 +95,40 @@ export class Device extends EventEmitter {
     this.emit('data', this.data, via);
   }
 
-  /** Messwerte vom Cloud-Empfang. HTTP und MQTT haben Vorrang, weil sie auch den Pitmaster melden. */
+  /**
+   * Reihenfolge der Wege: HTTP-API, dann MQTT, erst danach die eigene Cloud. Die direkten Wege laufen
+   * immer weiter mit, sobald einer wieder antwortet, übernimmt er. Einzelne Aussetzer zählen nicht.
+   */
+  get #directAlive() {
+    if (this.http.enabled && this.http.fails < 3) return true;
+    if (Date.now() - this.mqtt.lastMessage < this.#mqttStale) return true;
+    // Nach dem Start MQTT erst eine Chance geben.
+    return this.mqtt.enabled && !this.http.enabled && Date.now() - this.startedAt < 15_000;
+  }
+
+  /** Über welchen Weg das Gerät gerade verbunden ist. */
+  get connection() {
+    if (!this.online) return null;
+    if (this.http.ok) return 'http';
+    if (Date.now() - this.mqtt.lastMessage < this.#mqttStale) return 'mqtt';
+    return this.via === 'cloud' ? 'cloud' : this.via;
+  }
+
   pushCloud(raw, interval) {
     parseData(raw); // wirft bei unbrauchbaren Daten
     this.cloud.lastMessage = Date.now();
     if (interval) this.cloud.interval = Math.min(3600, Math.max(5, interval));
-    if (this.controllable) this.emit('status');
-    else this.#setData(raw, 'cloud');
+    this.cloudWaiting = raw;
+    this.#useCloud();
+    this.emit('status');
+  }
+
+  /** Letzte Cloud-Werte übernehmen, sobald feststeht, dass kein direkter Weg antwortet. */
+  #useCloud() {
+    if (!this.cloudWaiting || this.#directAlive) return;
+    const raw = this.cloudWaiting;
+    this.cloudWaiting = null;
+    if (this.cloud.lastMessage > this.lastData) this.#setData(raw, 'cloud');
   }
 
   get #base() { return this.cfg.http.urls[this.route]; }
