@@ -82,7 +82,9 @@ Das WLANThermo selbst kann nicht verschlüsseln: Die Firmware (geprüft: v1.2.4)
 2. In der App unter „Gerät“ die eigene Cloud einschalten und die Adresse eintragen, z. B. `grill.example.de:8090`. Alternativ `CLOUD_PUBLIC_URL` in `.env`.
 3. „Am WLANThermo einrichten“ drücken, solange das Gerät im Heimnetz ist. Das füllt „Benutzerdefiniert“ aus und schaltet die offizielle Cloud ab.
 
-Das Token in der Adresse ist unterwegs mitlesbar. Wer es kennt, kann falsche Temperaturen einspeisen, aber weder Daten lesen noch etwas steuern. Port 8090 nimmt nur diese Messwerte an. Die App auf Port 8080 gehört hinter HTTPS (siehe Traefik) mit `APP_PASSWORD` oder ins VPN.
+Das Token in der Adresse ist unterwegs mitlesbar. Wer es kennt, kann falsche Temperaturen einspeisen, aber weder Daten lesen noch etwas steuern. Über diesen Weg funktionieren Gargut, Zieltemperatur, Restzeit, Ruhen, Hinweise und Verlauf wie zu Hause, denn das rechnet die App. Min und Max von Garraumfühlern gelten dann nur in der App. Nicht verfügbar sind Pitmaster, Akkustand und der Alarm am Gerät selbst: Dort bleiben die zuletzt eingestellten Grenzen aktiv.
+
+Port 8090 nimmt nur diese Messwerte an. Die App auf Port 8080 gehört hinter HTTPS (siehe Traefik) mit `APP_PASSWORD` oder ins VPN.
 
 ### VPN-Tunnel: vollständig steuern, verschlüsselt
 

@@ -97,6 +97,25 @@ describe('Eigene Cloud', () => {
     assert.equal(s.channels[5].temp, null);
     assert.equal((await call(ctx.app, 'POST', '/api/pitmasters/0', { typ: 'off' })).statusCode, 503);
   });
+  test('nur über Cloud: Garvorgang mit Ziel, Meldung und Garraumgrenzen in der App', async () => {
+    const put = await call(ctx.app, 'PUT', '/api/pits/1', { pit: true, name: 'Smoker', limits: { min: 100, max: 130 } });
+    assert.equal(put.statusCode, 200);
+    assert.equal((await call(ctx.app, 'PUT', '/api/pits/1', { pit: true, limits: { min: 130, max: 100 } })).statusCode, 400);
+    const c = (await call(ctx.app, 'POST', '/api/cooks', { channel: 2, target: 82, name: 'Gänsekeule', meat: 'Geflügel' })).json();
+    const send = (temp) => { const ch = [[1, 118], [2, temp]].map(([number, t]) => ({ number, name: `K${number}`, typ: 0, temp: t, min: 10, max: 35, alarm: 0, color: '#112233', unit: 'C' })); return post(`/cloud/${token()}`, { version: 1, interval: 30, channel: ch }); };
+    await send(81);
+    let s = (await call(ctx.app, 'GET', '/api/state')).json();
+    assert.equal(s.controllable, false);
+    assert.equal(s.cooks[0].ambient.name, 'Smoker');
+    assert.deepEqual([s.channels[0].min, s.channels[0].max, s.channels[0].deviceMax, s.channels[0].pit.local], [100, 130, 35, true]);
+    await send(82.2);
+    s = (await call(ctx.app, 'GET', '/api/state')).json();
+    assert.equal(s.cooks[0].phase, 'ready');
+    assert.ok(s.events.some((e) => /Gänsekeule ist fertig/.test(e.text)));
+    await call(ctx.app, 'DELETE', `/api/cooks/${c.id}`);
+    await call(ctx.app, 'PUT', '/api/pits/1', { pit: true, limits: null });
+    assert.equal((await call(ctx.app, 'GET', '/api/state')).json().channels[0].max, 35);
+  });
   test('Format der offiziellen Cloud wird ebenfalls verstanden', async () => {
     const ch = [{ number: 1, name: 'A', typ: 0, temp: 50, min: 1, max: 99, alarm: 0, color: '#112233' }];
     const pm = [{ id: 0, channel: 1, pid: 0, value: 20, set: 110, typ: 'auto' }];

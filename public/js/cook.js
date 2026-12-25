@@ -39,7 +39,8 @@ export function StartCook({ state, channel, preset, onClose }) {
   const [carry, setCarry] = useState(preset?.carry ?? 0);
   const [restMin, setRestMin] = useState(preset?.restMin ?? 0);
   const [early, setEarly] = useState(!preset || (preset.alerts ?? []).some((a) => a.type === 'before' && a.value === 5));
-  const [alarm, setAlarm] = useState(true);
+  const [wantAlarm, setAlarm] = useState(true);
+  const alarm = wantAlarm && state.controllable;
   const [ambient, setAmbient] = useState(defaultAmbient(state, channel.number));
   const [busy, run] = useBusy();
 
@@ -88,8 +89,9 @@ export function StartCook({ state, channel, preset, onClose }) {
       <label class="field">Name<input value=${name} maxlength="60" placeholder=${channel.name} onInput=${(e) => setName(e.target.value)} /></label>
       <${AmbientField} ...${{ state, channel: channel.number, value: ambient, onChange: setAmbient }} />
       <label class="check"><input type="checkbox" checked=${early} onChange=${(e) => setEarly(e.target.checked)} /><span>5 Minuten vorher Bescheid geben</span></label>
-      <label class="check"><input type="checkbox" checked=${alarm} onChange=${(e) => setAlarm(e.target.checked)} />
-        <span>Alarm am WLANThermo setzen<small>Stellt die Obergrenze von ${channel.name} auf ${deg(pull)}. Das Gerät meldet sich dann auch ohne diese App.</small></span></label>
+      ${!state.controllable && html`<p class="hint">Das WLANThermo ist gerade nur über die eigene Cloud verbunden. Ziel, Restzeit und Meldungen laufen in der App, am Gerät selbst wird nichts eingestellt.</p>`}
+      ${state.controllable && html`<label class="check"><input type="checkbox" checked=${alarm} onChange=${(e) => setAlarm(e.target.checked)} />
+        <span>Alarm am WLANThermo setzen<small>Stellt die Obergrenze von ${channel.name} auf ${deg(pull)}. Das Gerät meldet sich dann auch ohne diese App.</small></span></label>`}
       <button class="btn" type="button" disabled=${busy} onClick=${start}>${busy ? 'Wird gestartet …' : 'Garvorgang starten'}</button>`}
   </${Sheet}>`;
 }
@@ -100,7 +102,8 @@ export function EditCook({ state, cook, unit, onClose }) {
   const [carry, setCarry] = useState(cook.carry);
   const [restMin, setRestMin] = useState(cook.restMin ?? 0);
   const [name, setName] = useState(cook.name);
-  const [alarm, setAlarm] = useState(true);
+  const [wantAlarm, setAlarm] = useState(true);
+  const alarm = wantAlarm && state.controllable;
   const [busy, run] = useBusy();
   const save = () => run(async () => {
     await api('PATCH', `/cooks/${cook.id}`, {
@@ -116,12 +119,12 @@ export function EditCook({ state, cook, unit, onClose }) {
     <${Resting} ...${{ target, carry, setCarry, restMin, setRestMin }} />
     <${AmbientField} ...${{ state, channel: cook.channel, value: ambient, onChange: setAmbient }} />
     <label class="field">Name<input value=${name} maxlength="60" onInput=${(e) => setName(e.target.value)} /></label>
-    <label class="check"><input type="checkbox" checked=${alarm} onChange=${(e) => setAlarm(e.target.checked)} /><span>Obergrenze am WLANThermo mitändern</span></label>
+    ${state.controllable && html`<label class="check"><input type="checkbox" checked=${alarm} onChange=${(e) => setAlarm(e.target.checked)} /><span>Obergrenze am WLANThermo mitändern</span></label>`}
     <button class="btn" type="button" disabled=${busy} onClick=${save}>${busy ? 'Wird gespeichert …' : 'Speichern'}</button>
   </${Sheet}>`;
 }
 
-export function EditChannel({ channel, sensors, unit, busyCook, onClose }) {
+export function EditChannel({ channel, sensors, unit, busyCook, remote, onClose }) {
   const [f, setF] = useState({ name: channel.name, min: channel.min, max: channel.max, alarm: channel.alarm, color: channel.color.toLowerCase(), typ: channel.typ });
   const [pit, setPit] = useState(Boolean(channel.pit));
   const [notify, setNotify] = useState(channel.pit?.notify ?? true);
@@ -134,15 +137,16 @@ export function EditChannel({ channel, sensors, unit, busyCook, onClose }) {
     if (!on && [...f.name].length > 10) set('name', channel.deviceName);
   };
   const name = f.name.trim();
-  const orig = { ...channel, name: channel.deviceName, color: channel.color.toLowerCase() };
-  const device = Object.fromEntries(Object.entries(f).filter(([k, v]) => k !== 'name' && v !== orig[k]));
+  const orig = { ...channel, name: channel.deviceName, color: channel.color.toLowerCase(), min: channel.deviceMin, max: channel.deviceMax };
+  // Aus der Ferne ist das Gerät nicht einstellbar, dann bleibt alles in der App.
+  const device = remote ? {} : Object.fromEntries(Object.entries(f).filter(([k, v]) => k !== 'name' && v !== orig[k]));
   // Das Gerät kann nur 10 einfache Zeichen, längere Garraum-Namen bleiben in der App.
   const fits = name && [...name].length <= 10 && /^[\x20-\xff]*$/.test(name);
-  if (name !== orig.name && (fits || !pit)) device.name = name;
-  const app = pit ? !channel.pit || name !== channel.name || notify !== channel.pit.notify : Boolean(channel.pit);
+  if (!remote && name !== orig.name && (fits || !pit)) device.name = name;
+  const app = pit ? !channel.pit || name !== channel.name || notify !== channel.pit.notify || (remote ? f.min !== channel.min || f.max !== channel.max : channel.pit.local) : Boolean(channel.pit);
   const save = () => run(async () => {
     if (Object.keys(device).length) await command(`/channels/${channel.number}`, device, 'Fühler gespeichert');
-    if (app) await api('PUT', `/pits/${channel.number}`, pit ? { pit, name, notify } : { pit });
+    if (app) await api('PUT', `/pits/${channel.number}`, pit ? { pit, name, notify, limits: remote ? { min: f.min, max: f.max } : null } : { pit });
     if (!Object.keys(device).length) toast('Fühler gespeichert');
     onClose();
   });
@@ -150,21 +154,22 @@ export function EditChannel({ channel, sensors, unit, busyCook, onClose }) {
   return html`<${Sheet} title=${`Kanal ${channel.number} einstellen`} onClose=${onClose}>
     <label class="check"><input type="checkbox" checked=${pit} disabled=${busyCook} onChange=${(e) => togglePit(e.target.checked)} />
       <span>Misst den Garraum<small>${busyCook ? 'Geht erst, wenn der Garvorgang auf diesem Fühler beendet ist.' : 'Steht dann oben auf der Startseite. Du kannst mehrere Garraumfühler haben.'}</small></span></label>
-    <label class="field">${pit ? 'Name, frei wählbar' : 'Name, höchstens 10 Zeichen'}<input value=${f.name} maxlength=${pit ? 30 : 10} placeholder=${pit ? 'z. B. Smoker links oben' : ''} onInput=${(e) => set('name', e.target.value)} /></label>
-    ${pit && name && !fits && html`<p class="hint">Am WLANThermo selbst bleibt „${channel.deviceName}“ stehen, dort passen nur 10 einfache Zeichen.</p>`}
+    ${remote && html`<p class="hint">Die App erreicht das WLANThermo gerade nicht direkt. ${pit ? 'Name, Min und Max gelten deshalb nur in der App. Zu Hause kannst du sie mit „Speichern“ ans Gerät übertragen.' : 'Name, Grenzen und Alarm dieses Fühlers lassen sich nur ändern, wenn die App das Gerät direkt erreicht.'}</p>`}
+    ${(!remote || pit) && html`<label class="field">${pit ? 'Name, frei wählbar' : 'Name, höchstens 10 Zeichen'}<input value=${f.name} maxlength=${pit ? 30 : 10} placeholder=${pit ? 'z. B. Smoker links oben' : ''} onInput=${(e) => set('name', e.target.value)} /></label>
+    ${!remote && pit && name && !fits && html`<p class="hint">Am WLANThermo selbst bleibt „${channel.deviceName}“ stehen, dort passen nur 10 einfache Zeichen.</p>`}
     <h3>${pit ? 'Max' : 'Obergrenze'}</h3>
     <${Stepper} label=${pit ? 'Max' : 'Obergrenze'} value=${f.max} min=${-30} max=${500} onChange=${(v) => set('max', v)} />
     <h3>${pit ? 'Min' : 'Untergrenze'}</h3>
     <${Stepper} label=${pit ? 'Min' : 'Untergrenze'} value=${f.min} min=${-30} max=${500} onChange=${(v) => set('min', v)} />
-    <h3>Meldung beim Verlassen der Grenzen</h3>
+    <h3>Meldung beim Verlassen der Grenzen</h3>`}
     ${pit && html`<label class="check"><input type="checkbox" checked=${notify} onChange=${(e) => setNotify(e.target.checked)} />
       <span>In dieser App<small>Erst nach dem Anheizen und wenn es länger als eine Minute dauert.</small></span></label>`}
-    <label class="check"><input type="checkbox" checked=${Boolean(f.alarm & 1)} onChange=${flag(1)} /><span>Push über das WLANThermo</span></label>
+    ${!remote && html`<label class="check"><input type="checkbox" checked=${Boolean(f.alarm & 1)} onChange=${flag(1)} /><span>Push über das WLANThermo</span></label>
     <label class="check"><input type="checkbox" checked=${Boolean(f.alarm & 2)} onChange=${flag(2)} /><span>Summer am Gerät</span></label>
     ${pit && f.alarm > 0 && html`<p class="hint">Push und Summer melden sich auch schon beim Anheizen, solange es kälter als Min ist.</p>`}
     ${!channel.fixed && sensors.length > 0 && html`<label class="field">Fühlertyp<select value=${f.typ} onChange=${(e) => set('typ', Number(e.target.value))}>
       ${sensors.filter((s) => !s.fixed).map((s) => html`<option key=${s.type} value=${s.type}>${s.name}</option>`)}</select></label>`}
-    <label class="field field-color">Farbe<input type="color" value=${f.color} onInput=${(e) => set('color', e.target.value)} /></label>
+    <label class="field field-color">Farbe<input type="color" value=${f.color} onInput=${(e) => set('color', e.target.value)} /></label>`}
     <button class="btn" type="button" disabled=${busy || !name || (!app && !Object.keys(device).length)} onClick=${save}>${busy ? 'Wird gesendet …' : 'Speichern'}</button>
   </${Sheet}>`;
 }

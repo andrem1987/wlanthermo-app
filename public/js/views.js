@@ -61,7 +61,7 @@ export function Grill({ state }) {
           <span class="probe-name">${ICONS[k?.icon] ? html`<${FoodIcon} name=${k.icon} color=${readable(c.color)} />` : html`<i class="dot" style=${{ background: readable(c.color) }}></i>`}${k ? k.name : c.name}</span>
           ${k ? html`<strong class=${`ph-${k.phase}`}>${eta.main}</strong><span>${eta.sub}</span><span>Ziel ${deg(k.target)}${k.doneness ? `, ${k.doneness}` : ''}</span>`
             : html`<span>Kein Garvorgang</span><span>Kanal ${c.number}</span>`}
-          ${outOfRange(c) && (!k || k.phase === 'cook') && html`<span class="warn">${c.temp >= c.max ? `Über ${deg(c.max)}` : `Unter ${deg(c.min)}`}</span>`}
+          ${outOfRange(c) && !(k && !state.controllable) && (!k || k.phase === 'cook') && html`<span class="warn">${c.temp >= c.max ? `Über ${deg(c.max)}` : `Unter ${deg(c.min)}`}</span>`}
         </span></a></li>`;
     })}</ul>
     ${off.length > 0 && html`<${FreeChannels} channels=${off} />`}</div>`;
@@ -119,8 +119,8 @@ export function Probe({ state, number }) {
         ${cook && html`<div><dt>Läuft seit</dt><dd>${duration(state.now - cook.start)}</dd></div>`}
         ${cook?.eta.perHour !== undefined && html`<div><dt>Anstieg</dt><dd>${deg(cook.eta.perHour, 1)} pro Std</dd></div>`}
         ${cook?.carry > 0 && html`<div><dt>Vom Grill bei</dt><dd>${deg(cook.pull)}</dd></div>`}
-        <div><dt>Alarmgrenzen</dt><dd>${deg(c.min)} bis ${deg(c.max)}</dd></div>
-        <div><dt>Alarm</dt><dd>${['Aus', 'Push', 'Summer', 'Push und Summer'][c.alarm]}</dd></div>
+        <div><dt>${c.pit?.local ? 'Grenzen, nur in der App' : 'Alarmgrenzen'}</dt><dd>${deg(c.min)} bis ${deg(c.max)}</dd></div>
+        <div><dt>Alarm am Gerät</dt><dd>${['Aus', 'Push', 'Summer', 'Push und Summer'][c.alarm]}</dd></div>
       </dl>
       ${hist.data && html`<${HistoryChart} history=${hist.data} from=${from} to=${to} colors=${colorMap(state)} names=${pitNames(state)} compact target=${cook?.target}
         band=${c.pit ? [c.min, c.max] : null} only=${[`t${number}`, ...(amb ? [`t${amb.number}`] : []), ...(pm ? [`set${pm.id}`] : [])]} />`}
@@ -130,7 +130,7 @@ export function Probe({ state, number }) {
     ${sheet === 'cook' && cook && html`<${EditCook} state=${state} cook=${cook} unit=${state.system.unit} onClose=${() => setSheet(null)} />`}
     ${sheet === 'alert' && cook && html`<${AddAlert} cook=${cook} unit=${state.system.unit} onClose=${() => setSheet(null)} />`}
     ${sheet === 'share' && cook && html`<${ShareCook} cook=${cook} onClose=${() => setSheet(null)} />`}
-    ${sheet === 'channel' && html`<${EditChannel} channel=${c} unit=${state.system.unit} busyCook=${Boolean(cook)} sensors=${state.info?.sensors ?? []} onClose=${() => setSheet(null)} />`}
+    ${sheet === 'channel' && html`<${EditChannel} remote=${!state.controllable} channel=${c} unit=${state.system.unit} busyCook=${Boolean(cook)} sensors=${state.info?.sensors ?? []} onClose=${() => setSheet(null)} />`}
   </section>`;
 }
 
@@ -282,7 +282,7 @@ function CloudPanel({ state }) {
         <label class="field">Url für „Benutzerdefiniert“<textarea rows="3" readonly onFocus=${(e) => e.target.select()} value=${url}></textarea></label>
         <div class="actions"><button class="btn btn-second" type="button" onClick=${copy}>Kopieren</button>
           <button class="btn btn-second" type="button" disabled=${busy} onClick=${() => confirm('Neues Token erzeugen? Die bisherige Url gilt dann nicht mehr und das WLANThermo muss neu eingerichtet werden.') && put({ renew: true }, 'Neues Token erzeugt')}>Token erneuern</button></div></details>
-      <p class="hint">Dieser Weg überträgt nur Temperaturen. Steuern geht unterwegs über einen VPN-Tunnel, siehe Anleitung.</p>`}
+      <p class="hint">Unterwegs funktionieren Gargut, Ziel, Restzeit, Hinweise und Verlauf. Pitmaster und Alarm am Gerät brauchen einen VPN-Tunnel, siehe Anleitung.</p>`}
   </section>`;
 }
 function Link({ name, on, ok, text }) {

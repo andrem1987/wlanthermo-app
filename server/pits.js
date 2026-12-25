@@ -3,8 +3,8 @@ import { InputError } from './protocol.js';
 const OUTSIDE_MS = 60_000; // kurzes Deckelöffnen soll nichts auslösen
 
 /**
- * Kanäle, die den Garraum messen. Min und Max liegen am WLANThermo (Kanalgrenzen),
- * Kennzeichnung, freier Name und App-Meldung in der App.
+ * Kanäle, die den Garraum messen. Min und Max liegen am WLANThermo (Kanalgrenzen). Aus der Ferne ist
+ * das Gerät nicht erreichbar, dann gelten sie als "limits" nur in der App. Kennzeichnung, freier Name und App-Meldung in der App.
  */
 export class Pits {
   constructor(store) {
@@ -18,13 +18,26 @@ export class Pits {
 
   /** Kanäle fürs Frontend: freier Name statt des kurzen Gerätenamens. */
   decorate(channels) {
-    return channels.map((c) => ({ ...c, name: this.nameOf(c), deviceName: c.name, pit: this.has(c.number) ? { notify: this.all[c.number].notify } : null }));
+    return channels.map((c) => ({
+      ...c, ...this.limitsOf(c), name: this.nameOf(c), deviceName: c.name, deviceMin: c.min, deviceMax: c.max,
+      pit: this.has(c.number) ? { notify: this.all[c.number].notify, local: Boolean(this.all[c.number].limits) } : null,
+    }));
   }
+
+  limitsOf(c) { return this.all[c.number]?.limits ?? { min: c.min, max: c.max }; }
 
   async set(number, b) {
     const name = String(b.name ?? this.all[number]?.name ?? '').trim();
     if ([...name].length > 30) throw new InputError('Name: höchstens 30 Zeichen');
-    this.all[number] = { name, notify: b.notify !== false };
+    let limits = this.all[number]?.limits ?? null;
+    if (b.limits === null) limits = null;
+    else if (b.limits !== undefined) {
+      const [min, max] = [b.limits?.min, b.limits?.max];
+      if (![min, max].every((v) => typeof v === 'number' && Number.isFinite(v) && v >= -30 && v <= 998)) throw new InputError('Min und Max: Wert zwischen -30 und 998 angeben');
+      if (min >= max) throw new InputError('Min muss unter Max liegen');
+      limits = { min, max };
+    }
+    this.all[number] = { name, notify: b.notify !== false, ...(limits ? { limits } : {}) };
     this.watch.delete(number);
     await this.store.save();
   }
@@ -41,8 +54,9 @@ export class Pits {
    */
   check(channels, now) {
     const out = [];
-    for (const c of channels) {
-      if (!this.has(c.number) || !this.all[c.number].notify) continue;
+    for (const raw of channels) {
+      if (!this.has(raw.number) || !this.all[raw.number].notify) continue;
+      const c = { ...raw, ...this.limitsOf(raw) };
       const limits = `${c.min}/${c.max}`;
       let w = this.watch.get(c.number);
       if (w?.limits !== limits) this.watch.set(c.number, (w = { limits, armed: false, since: null }));
