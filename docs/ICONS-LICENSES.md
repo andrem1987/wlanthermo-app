@@ -1,6 +1,6 @@
 # Lizenzen der Symbole
 
-Die Symbole in `public/js/icons.js` stammen aus freien Sammlungen. Die Symbole steak, tomahawk, ribs, brisket, chicken, sheep, corn, potato sind für dieses Projekt gezeichnet.
+Die Symbole in `public/js/icons.js` stammen aus freien Sammlungen. Die Symbole breast, steak, tomahawk, ribs, brisket, chicken, sheep, corn, potato sind für dieses Projekt gezeichnet.
 
 ## Lucide (https://lucide.dev)
 

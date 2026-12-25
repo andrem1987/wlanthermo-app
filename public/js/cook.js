@@ -1,6 +1,7 @@
 import { html, useState } from '../vendor/preact.js';
 import { api, command, deg, toast, toUnit, toUnitDiff, useBusy } from './lib.js';
 import { FoodIcon } from './icons.js';
+import { ProbeScheme } from './probe.js';
 import { Segments, Sheet, Stepper } from './parts.js';
 
 const candidates = (state, channel) => state.channels.filter((c) => c.temp !== null && c.number !== channel).sort((a, b) => Boolean(b.pit) - Boolean(a.pit) || a.number - b.number);
@@ -55,7 +56,7 @@ export function StartCook({ state, channel, preset, onClose }) {
   const start = () => run(async () => {
     await api('POST', '/cooks', {
       channel: channel.number, target, name: name || channel.name, meat: meat.name, icon: cut?.icon || (cut || !preset ? meat.icon : preset.icon) || '',
-      carry, restMin, alerts,
+      carry, restMin, alerts, probe: cut ? cut.probe : preset?.probe ?? '',
       doneness: level ? (toUnit(level.temp, unit) === target ? level.name : '') : preset?.target === target ? preset.doneness : '', ambientChannel: ambient,
     });
     if (alarm) {
@@ -75,6 +76,7 @@ export function StartCook({ state, channel, preset, onClose }) {
     ${!preset && meat?.cuts.length > 0 && html`<h3>Stück</h3>
       <div class="choices">${meat.cuts.map((c) => html`<button key=${c.id} type="button" aria-pressed=${c.id === cut?.id} onClick=${() => pickCut(c)}><${FoodIcon} name=${c.icon || meat.icon} />${c.name}</button>`)}</div>`}
     ${ready && html`
+      ${(cut?.probe || preset?.probe) && html`<h3>So sitzt die Sonde richtig</h3><${ProbeScheme} name=${cut ? cut.probe : preset.probe} tone=${meat.tone ?? preset?.tone} />`}
       <h3>Zieltemperatur im Kern</h3>
       ${cut?.levels.length > 1 && html`<${Segments} label="Garstufe" value=${toUnit(level.temp, unit) === target ? level.name : ''}
         options=${cut.levels.map((l) => [l.name, l.name])} onChange=${(n) => pickLevel(cut.levels.find((l) => l.name === n))} />`}

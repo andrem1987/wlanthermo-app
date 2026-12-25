@@ -3,6 +3,7 @@ import { HistoryChart, useHistory } from './chart.js';
 import { AddAlert, EditChannel, EditCook, RepeatCook, ShareCook, StartCook, alertText } from './cook.js';
 import { api, chime, clock, command, day, deg, duration, etaText, readable, toast, unlockAudio, useBusy, useTick } from './lib.js';
 import { FoodIcon, ICONS } from './icons.js';
+import { ProbeScheme, SCHEMES } from './probe.js';
 import { Dial, PIT_TEXT, PitBar, PitDial, Segments, Slot, Stepper, pitState } from './parts.js';
 
 const HOUR = 3_600_000;
@@ -109,6 +110,7 @@ export function Probe({ state, number }) {
       </div>
     </div>
     <div class="detail-side">
+      ${SCHEMES[cook?.probe] && html`<details><summary>So sitzt die Sonde richtig</summary><${ProbeScheme} name=${cook.probe} tone=${cook.tone} /></details>`}
       ${cook && html`<section class="alerts"><header><h2>Hinweise</h2><button class="btn-text" type="button" onClick=${() => setSheet('alert')}>Hinzufügen</button></header>
         ${!cook.alerts.length && html`<p class="hint">Lass dich zum Beispiel erinnern, das Fleisch einzusprühen oder Kohle nachzulegen.</p>`}
         <ul>${cook.alerts.map((a) => html`<li key=${a.id}><span><b>${a.label || alertText(a)}</b>${a.label ? alertText(a) : ''}${a.firedAt && a.firedAt > cook.start ? `${a.label ? ', ' : ''}zuletzt ${clock(a.firedAt)}` : ''}</span>

@@ -235,6 +235,7 @@ export class Cooks {
       meat: text(b.meat, 40),
       tone: this.presets.toneOf(text(b.meat, 40)),
       icon: /^[a-z-]{1,30}$/.test(b.icon ?? '') ? b.icon : this.presets.iconOf(text(b.meat, 40), text(b.name, 60)),
+      probe: /^[a-z-]{1,30}$/.test(b.probe ?? '') ? b.probe : '',
       doneness: text(b.doneness, 40),
       channel: channel.number,
       ambientChannel: b.ambientChannel === undefined || b.ambientChannel === null ? null : Number(b.ambientChannel) || 0,

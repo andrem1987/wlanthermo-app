@@ -233,6 +233,31 @@ button:disabled { opacity: .45; }
 
 .food { flex: none; width: 1.6rem; height: 1.6rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
+/* Position der Sonde */
+.scheme { --bone: #f3ead8; --m: #b98a72; --m2: #8f6450; margin: 0; padding: .6rem .75rem .8rem; border-radius: .6rem; background: var(--bg); }
+.scheme.tone-red { --m: #a8474a; --m2: #6f2a30; }
+[data-theme='light'] .scheme { --bone: #dcc594; }
+[data-theme='light'] .panel .scheme, [data-theme='light'] .detail-side .scheme { background: var(--panel); }
+.scheme svg { display: block; width: 100%; max-width: 26rem; margin: 0 auto; }
+.scheme figcaption { color: var(--muted); font-size: .92rem; }
+.scheme text { fill: var(--text); font-size: 12.5px; font-weight: 600; }
+.ps-meat { fill: var(--m); stroke: var(--m2); stroke-width: 2.5; }
+.ps-limb { fill: var(--m); stroke: var(--m2); stroke-width: 2.5; }
+.ps-skin, .ps-fat { fill: none; stroke: #ecd3a6; stroke-width: 6; stroke-linecap: round; }
+.ps-skin { stroke: #d99a45; }
+.ps-score { fill: none; stroke: var(--m2); stroke-width: 2.5; stroke-linecap: round; }
+.ps-bone { fill: none; stroke: var(--bone); stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
+.ps-knob { fill: var(--bone); }
+.ps-spine { fill: none; stroke: var(--bone); stroke-width: 4; stroke-dasharray: 9 6; }
+.ps-eye { fill: #1c2123; }
+.ps-grate { stroke: var(--track); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 16 9; }
+.ps-core { fill: var(--ember); opacity: .35; }
+.ps-edge { stroke: #23272a; stroke-width: 7.5; stroke-linecap: round; }
+.ps-needle { stroke: #e6ebee; stroke-width: 4; stroke-linecap: round; }
+.ps-grip { stroke: #59646b; stroke-width: 11; stroke-linecap: round; }
+.ps-tip { fill: var(--ember); stroke: #23272a; stroke-width: 2; }
+.ps-lead { stroke: var(--muted); stroke-width: 1.5; }
+
 /* Gargut */
 .preset-head h2 { display: flex; align-items: center; gap: .6rem; }
 .preset-head .food { color: var(--ember-ink); width: 1.9rem; height: 1.9rem; }

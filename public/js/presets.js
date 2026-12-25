@@ -1,6 +1,7 @@
 import { html, useState } from '../vendor/preact.js';
 import { api, deg, fromUnit, fromUnitDiff, toUnit, toUnitDiff, toast, useBusy } from './lib.js';
 import { FoodIcon, ICONS } from './icons.js';
+import { ProbeScheme, SCHEMES } from './probe.js';
 import { Segments, Sheet, Stepper } from './parts.js';
 
 const TONES = [['red', 'Rot'], ['pale', 'Hell'], ['none', 'Keine']];
@@ -37,6 +38,7 @@ function CutSheet({ categories, category, cut, unit, save, busy, onClose }) {
   const [name, setName] = useState(cut?.name ?? '');
   const [home, setHome] = useState(category.id);
   const [icon, setIcon] = useState(cut?.icon ?? '');
+  const [probe, setProbe] = useState(cut?.probe ?? '');
   const [carry, setCarry] = useState(toUnitDiff(cut?.carry ?? 0, unit));
   const [rest, setRest] = useState(cut?.rest ?? 0);
   const [levels, setLevels] = useState(() => (cut?.levels ?? [{ name: 'Durch', temp: 70 }]).map((l, i) => ({ key: i, name: l.name, temp: toUnit(l.temp, unit), raw: l.temp })));
@@ -45,7 +47,7 @@ function CutSheet({ categories, category, cut, unit, save, busy, onClose }) {
 
   const store = async (copy) => {
     const next = {
-      id: copy ? undefined : cut?.id, name: copy ? `${name.trim()} Kopie` : name, icon, rest,
+      id: copy ? undefined : cut?.id, name: copy ? `${name.trim()} Kopie` : name, icon, probe, rest,
       carry: cut && carry === toUnitDiff(cut.carry, unit) ? cut.carry : fromUnitDiff(carry, unit),
       // Unveränderte Werte nicht durch Hin- und Herrechnen verfälschen
       levels: [...levels].sort((a, b) => a.temp - b.temp).map((l) => ({ name: l.name, temp: l.raw !== undefined && l.temp === toUnit(l.raw, unit) ? l.raw : fromUnit(l.temp, unit) })),
@@ -68,6 +70,8 @@ function CutSheet({ categories, category, cut, unit, save, busy, onClose }) {
     <label class="field">Name<input value=${name} maxlength="40" placeholder="z. B. Tomahawk" onInput=${(e) => setName(e.target.value)} /></label>
     <label class="field">Kategorie<select value=${home} onChange=${(e) => setHome(e.target.value)}>${categories.map((m) => html`<option key=${m.id} value=${m.id}>${m.name}</option>`)}</select></label>
     <${IconPicker} value=${icon} fallback=${categories.find((m) => m.id === home)?.icon} onChange=${setIcon} />
+    <label class="field">Position der Sonde<select value=${probe} onChange=${(e) => setProbe(e.target.value)}><option value="">Kein Schema</option>${Object.entries(SCHEMES).map(([k, [label]]) => html`<option key=${k} value=${k}>${label}</option>`)}</select></label>
+    <${ProbeScheme} name=${probe} tone=${categories.find((m) => m.id === home)?.tone} />
     <h3>Garstufen mit Kerntemperatur</h3>
     <ul class="levels">${levels.map((l) => html`<li key=${l.key}>
       <div class="level-head"><input aria-label="Name der Garstufe" value=${l.name} maxlength="24" placeholder="z. B. Medium" onInput=${(e) => edit(l.key, { name: e.target.value })} />

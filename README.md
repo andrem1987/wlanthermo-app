@@ -39,7 +39,7 @@ Geteilte Links (`/s/...`) und die Dateien der Oberfläche sind auch bei gesetzte
 
 ## Gargut
 
-Unter „Gargut“ lassen sich alle Kategorien und Gargüter ändern, ergänzen, kopieren, sortieren und löschen, jeweils mit Symbol, Garstufen, Nachgaren und Ruhezeit. Gespeichert wird auf dem Server, die Änderungen gelten also auf allen Geräten. Die mitgelieferten Gargüter lassen sich jederzeit wiederherstellen, eigene gehen dabei verloren.
+Unter „Gargut“ lassen sich alle Kategorien und Gargüter ändern, ergänzen, kopieren, sortieren und löschen, jeweils mit Symbol, Schema für die Position der Sonde, Garstufen, Nachgaren und Ruhezeit. Gespeichert wird auf dem Server, die Änderungen gelten also auf allen Geräten. Die mitgelieferten Gargüter lassen sich jederzeit wiederherstellen, eigene gehen dabei verloren.
 
 Die Symbole stammen aus [Lucide](https://lucide.dev) (ISC) und [Tabler Icons](https://tabler.io/icons) (MIT), einige sind selbst gezeichnet. Lizenztexte: [docs/ICONS-LICENSES.md](docs/ICONS-LICENSES.md).
 

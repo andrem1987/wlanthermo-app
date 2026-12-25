@@ -42,3 +42,23 @@ test('jedes verwendete Symbol gibt es, unbekannte Eingaben werden geleert', () =
   for (const m of DEFAULTS) for (const x of [m, ...m.cuts]) if (x.icon) assert.ok(known.has(x.icon), x.icon);
   assert.equal(normalizePresets([{ name: 'A', icon: '<svg>', cuts: [] }])[0].icon, '');
 });
+
+test('eigene Listen bekommen neue Gargüter einmalig, Gelöschtes kommt nicht zurück', async () => {
+  const old = structuredClone(DEFAULTS).map((m) => ({ ...m, cuts: m.cuts.filter((c) => !/gaense|pute/.test(c.id)).map(({ probe, ...c }) => c) }));
+  old[0].cuts[0].levels[0].temp = 47;
+  const store = { data: { presets: { rev: 3, categories: old } }, save: async () => {} };
+  const p = new Presets(store);
+  const names = (x) => x.view().categories.find((m) => m.id === 'gefluegel').cuts.map((c) => c.name);
+  assert.ok(names(p).includes('Gänsebrust') && names(p).includes('Gänsekeule'));
+  assert.ok(!names(p).includes('Pute'), 'vom Nutzer gelöscht');
+  assert.equal(p.view().categories[0].cuts[0].levels[0].temp, 47);
+  assert.equal(p.view().categories[0].cuts[0].probe, 'steak');
+  assert.equal(p.rev, 4);
+  await p.save(4, p.view().categories.map((m) => ({ ...m, cuts: m.cuts.filter((c) => c.name !== 'Gänsebrust') })));
+  assert.ok(!names(new Presets(store)).includes('Gänsebrust'));
+  assert.equal(new Presets(store).rev, 5);
+});
+test('jedes mitgelieferte Gargut hat ein vorhandenes Schema', () => {
+  const known = new Set([...readFileSync(new URL('../public/js/probe.js', import.meta.url), 'utf8').matchAll(/^ {2}'?([a-z-]+)'?: \['/gm)].map((m) => m[1]));
+  for (const m of DEFAULTS) for (const c of m.cuts) assert.ok(known.has(c.probe), c.name);
+});
