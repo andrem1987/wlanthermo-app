@@ -1,6 +1,7 @@
 import { html, useState } from '../vendor/preact.js';
 import { api, deg, fromUnit, fromUnitDiff, toUnit, toUnitDiff, toast, useBusy } from './lib.js';
 import { FoodIcon, ICONS } from './icons.js';
+import { guessProbe, schemeOf } from './probe-guess.js';
 import { ProbeScheme, SCHEMES } from './probe.js';
 import { Segments, Sheet, Stepper } from './parts.js';
 
@@ -43,6 +44,7 @@ function CutSheet({ categories, category, cut, unit, save, busy, onClose }) {
   const [rest, setRest] = useState(cut?.rest ?? 0);
   const [levels, setLevels] = useState(() => (cut?.levels ?? [{ name: 'Durch', temp: 70 }]).map((l, i) => ({ key: i, name: l.name, temp: toUnit(l.temp, unit), raw: l.temp })));
   const edit = (key, patch) => setLevels((l) => l.map((x) => (x.key === key ? { ...x, ...patch } : x)));
+  const place = categories.find((m) => m.id === home);
   const index = cut ? category.cuts.findIndex((c) => c.id === cut.id) : -1;
 
   const store = async (copy) => {
@@ -70,8 +72,8 @@ function CutSheet({ categories, category, cut, unit, save, busy, onClose }) {
     <label class="field">Name<input value=${name} maxlength="40" placeholder="z. B. Tomahawk" onInput=${(e) => setName(e.target.value)} /></label>
     <label class="field">Kategorie<select value=${home} onChange=${(e) => setHome(e.target.value)}>${categories.map((m) => html`<option key=${m.id} value=${m.id}>${m.name}</option>`)}</select></label>
     <${IconPicker} value=${icon} fallback=${categories.find((m) => m.id === home)?.icon} onChange=${setIcon} />
-    <label class="field">Position der Sonde<select value=${probe} onChange=${(e) => setProbe(e.target.value)}><option value="">Kein Schema</option>${Object.entries(SCHEMES).map(([k, [label]]) => html`<option key=${k} value=${k}>${label}</option>`)}</select></label>
-    <${ProbeScheme} name=${probe} tone=${categories.find((m) => m.id === home)?.tone} />
+    <label class="field">Position der Sonde<select value=${probe} onChange=${(e) => setProbe(e.target.value)}><option value="">Automatisch: ${SCHEMES[guessProbe(name, place?.name)][0]}</option><option value="none">Kein Schema</option>${Object.entries(SCHEMES).map(([k, [label]]) => html`<option key=${k} value=${k}>${label}</option>`)}</select></label>
+    <${ProbeScheme} name=${schemeOf({ name, probe }, place?.name)} tone=${place?.tone} />
     <h3>Garstufen mit Kerntemperatur</h3>
     <ul class="levels">${levels.map((l) => html`<li key=${l.key}>
       <div class="level-head"><input aria-label="Name der Garstufe" value=${l.name} maxlength="24" placeholder="z. B. Medium" onInput=${(e) => edit(l.key, { name: e.target.value })} />

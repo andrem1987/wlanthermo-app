@@ -1,6 +1,6 @@
 {
   "name": "wlanthermo-app",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "private": true,
   "description": "Mobile Web-App für WLANThermo (MQTT + HTTP-API) mit Verlauf in InfluxDB",
   "type": "module",

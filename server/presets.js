@@ -3,7 +3,7 @@ import { InputError } from './protocol.js';
 
 // Mitgelieferte Gargüter, Temperaturen in °C. Richtwerte, in der App unter „Gargut“ änderbar.
 // icon: Schlüssel aus public/js/icons.js, leer = Symbol der Kategorie.
-// probe: Schema für die Lage der Sonde aus public/js/probe.js.
+// probe: Schema für die Lage der Sonde aus public/js/probe.js, leer = automatisch, none = keins.
 // tone: Anschnittfarbe im Ring. carry: Grad, die der Kern beim Ruhen noch steigt. rest: Ruhezeit in Minuten.
 // Geflügel, Fisch und Hack haben carry 0: Das Ziel soll sicher auf dem Grill erreicht werden.
 export const DEFAULTS = [
@@ -157,6 +157,10 @@ export class Presets {
     this.store.data.presets = { rev: this.rev + 1, categories: null };
     await this.store.save();
     return this.view();
+  }
+
+  cutOf(meat, cut) {
+    return this.view().categories.find((x) => x.name === meat)?.cuts.find((c) => c.name === cut);
   }
 
   /** Symbol eines Garguts, ersatzweise das der Kategorie. */

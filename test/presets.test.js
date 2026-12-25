@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
+import { guessProbe, schemeOf } from '../public/js/probe-guess.js';
 import { DEFAULTS, Presets, normalizePresets } from '../server/presets.js';
 
 const make = () => new Presets({ data: {}, save: async () => {} });
@@ -61,4 +62,17 @@ test('eigene Listen bekommen neue Gargüter einmalig, Gelöschtes kommt nicht zu
 test('jedes mitgelieferte Gargut hat ein vorhandenes Schema', () => {
   const known = new Set([...readFileSync(new URL('../public/js/probe.js', import.meta.url), 'utf8').matchAll(/^ {2}'?([a-z-]+)'?: \['/gm)].map((m) => m[1]));
   for (const m of DEFAULTS) for (const c of m.cuts) assert.ok(known.has(c.probe), c.name);
+});
+
+test('Schema wird für eigene Gargüter erkannt und passt zu den mitgelieferten', () => {
+  const known = new Set([...readFileSync(new URL('../public/js/probe.js', import.meta.url), 'utf8').matchAll(/^ {2}'?([a-z-]+)'?: \['/gm)].map((m) => m[1]));
+  const want = {
+    'Entenbrust|Geflügel': 'breast', 'Hähnchenschenkel|Geflügel': 'leg', 'Weihnachtsgans|Festtage': 'bird', 'Chicken Wings|Geflügel': 'leg',
+    'Tomahawk|Rind': 'steak', 'Rib-Eye|Rind': 'steak', 'Spareribs|Schwein': 'ribs', 'Tafelspitz|Rind': 'roast', 'Schweinshaxe|Schwein': 'roast-bone',
+    'Forelle|Fisch': 'fish', 'Lachsfilet|Fisch': 'fillet', 'Lammlachse|Lamm': 'roast', 'Bratwurst|Hack, Wurst': 'sausage', 'Putenburger|Geflügel': 'patty',
+    'Ofenkartoffel|Gemüse': 'general', '|Eigenes': 'general', 'Hähnchen ganz Kopie|Geflügel': 'bird',
+  };
+  for (const [k, v] of Object.entries(want)) { const [n, c] = k.split('|'); assert.equal(guessProbe(n, c), v, k); assert.ok(known.has(v)); }
+  for (const m of DEFAULTS) for (const c of m.cuts) assert.equal(guessProbe(c.name, m.name), c.probe, c.name);
+  assert.equal(schemeOf({ name: 'Steak', probe: 'none' }, 'Rind'), '');
 });

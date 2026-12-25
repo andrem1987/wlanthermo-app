@@ -1,6 +1,7 @@
 import { html, useState } from '../vendor/preact.js';
 import { api, command, deg, toast, toUnit, toUnitDiff, useBusy } from './lib.js';
 import { FoodIcon } from './icons.js';
+import { schemeOf } from './probe-guess.js';
 import { ProbeScheme } from './probe.js';
 import { Segments, Sheet, Stepper } from './parts.js';
 
@@ -47,6 +48,7 @@ export function StartCook({ state, channel, preset, onClose }) {
   const pickCut = (c) => { setCut(c); setName(c.name); setCarry(toUnitDiff(c.carry, unit)); setRestMin(c.rest); pickLevel(c.levels[0]); };
   const ready = meat && (cut || preset || !meat.cuts.length);
   const pull = target - carry;
+  const scheme = !ready ? '' : cut ? schemeOf(cut, meat.name) : schemeOf({ name, probe: preset?.probe ?? '' }, meat.name);
   const alerts = [
     ...(preset?.alerts ?? []).map(({ type, value, label }) => ({ type, value, label })).filter((a) => !(a.type === 'before' && a.value === 5)),
     ...(early ? [{ type: 'before', value: 5 }] : []),
@@ -56,7 +58,7 @@ export function StartCook({ state, channel, preset, onClose }) {
   const start = () => run(async () => {
     await api('POST', '/cooks', {
       channel: channel.number, target, name: name || channel.name, meat: meat.name, icon: cut?.icon || (cut || !preset ? meat.icon : preset.icon) || '',
-      carry, restMin, alerts, probe: cut ? cut.probe : preset?.probe ?? '',
+      carry, restMin, alerts, probe: scheme || 'none',
       doneness: level ? (toUnit(level.temp, unit) === target ? level.name : '') : preset?.target === target ? preset.doneness : '', ambientChannel: ambient,
     });
     if (alarm) {
@@ -76,7 +78,7 @@ export function StartCook({ state, channel, preset, onClose }) {
     ${!preset && meat?.cuts.length > 0 && html`<h3>Stück</h3>
       <div class="choices">${meat.cuts.map((c) => html`<button key=${c.id} type="button" aria-pressed=${c.id === cut?.id} onClick=${() => pickCut(c)}><${FoodIcon} name=${c.icon || meat.icon} />${c.name}</button>`)}</div>`}
     ${ready && html`
-      ${(cut?.probe || preset?.probe) && html`<h3>So sitzt die Sonde richtig</h3><${ProbeScheme} name=${cut ? cut.probe : preset.probe} tone=${meat.tone ?? preset?.tone} />`}
+      ${scheme && html`<h3>So sitzt die Sonde richtig</h3><${ProbeScheme} name=${scheme} tone=${meat.tone ?? preset?.tone} />`}
       <h3>Zieltemperatur im Kern</h3>
       ${cut?.levels.length > 1 && html`<${Segments} label="Garstufe" value=${toUnit(level.temp, unit) === target ? level.name : ''}
         options=${cut.levels.map((l) => [l.name, l.name])} onChange=${(n) => pickLevel(cut.levels.find((l) => l.name === n))} />`}

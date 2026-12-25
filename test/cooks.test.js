@@ -117,3 +117,12 @@ test('Ausfall wird nur bei laufendem Garvorgang gemeldet, erst nach zwei Minuten
   assert.deepEqual(kinds(), ['alert']);
   assert.match(cooks.events[0].text, /etwa 12 Min/);
 });
+
+test('älterer Garvorgang ohne Schema bekommt eins aus dem Namen', async () => {
+  const { cooks } = setup();
+  const c = await cooks.create({ channel: 2, target: 82, name: 'Gänsekeule', meat: 'Geflügel' });
+  delete c.probe;
+  assert.equal(cooks.viewOf(c).probe, 'leg');
+  c.probe = 'none';
+  assert.equal(cooks.viewOf(c).probe, '');
+});

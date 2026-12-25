@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { estimate } from './estimate.js';
 import { Pits } from './pits.js';
+import { schemeOf } from '../public/js/probe-guess.js';
 import { Presets } from './presets.js';
 import { InputError } from './protocol.js';
 
@@ -195,6 +196,8 @@ export class Cooks {
       pull: pullTemp(c),
       phase: phaseOf(c),
       tone: c.tone ?? this.presets.toneOf(c.meat),
+      // Vor 1.8 gestartete Garvorgänge haben noch kein Schema: aus Gargut oder Name ableiten.
+      probe: schemeOf(c.probe ? c : this.presets.cutOf(c.meat, c.name) ?? { name: c.name }, c.meat),
       ambient: amb ? { number: amb.number, name: this.pits.nameOf(amb), temp: amb.temp } : null,
       eta: this.#eta(c, now),
     };

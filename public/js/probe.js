@@ -61,6 +61,12 @@ export const SCHEMES = {
   loaf: ['Hackbraten, Leberkäse', 'Schräg von oben bis genau in die Mitte.', () => html`
     <${Grate} y=${146} /><path class="ps-meat" d="M50 78c0-22 16-32 40-32h140c24 0 40 10 40 32v50c0 8-4 12-12 12H62c-8 0-12-4-12-12z" /><path class="ps-fat" d="M51 72c3-18 18-26 39-26h140c21 0 36 8 39 26" />
     <${Needle} from=${[237, 13]} to=${[160, 94]} />`],
+  sausage: ['Wurst', 'Vom Ende her längs bis zur Mitte schieben. So gibt es nur ein Loch in der Pelle, und die Spitze liegt im Kern.', () => html`
+    <${Grate} y=${124} /><path class="ps-meat" d="M44 88c0-18 12-27 32-27h168c20 0 32 9 32 27s-12 27-32 27H76c-20 0-32-9-32-27z" /><path class="ps-score" d="M92 70l16 14M132 68l16 14M212 70l14 12" />
+    <${Needle} from=${[314, 89]} to=${[160, 89]} /><${Label} at=${[160, 42]} to=${[160, 77]}>Mitte</${Label}>`],
+  general: ['Allgemein', 'In die dickste Stelle, die Spitze liegt genau in der Mitte. Knochen, Fett und Hohlräume meiden.', () => html`
+    <${Grate} y=${144} /><path class="ps-meat" d="M62 100c-6-34 30-58 82-60 60-2 110 20 112 54 2 32-36 46-98 46-54 0-90-10-96-40z" />
+    <${Needle} from=${[306, 46]} to=${[158, 90]} /><${Label} at=${[92, 24]} to=${[148, 82]}>dickste Stelle</${Label}>`],
 };
 
 export function ProbeScheme({ name, tone }) {
